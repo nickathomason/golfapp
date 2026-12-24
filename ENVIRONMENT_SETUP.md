@@ -14,8 +14,8 @@
 Edit the `.env.local` file in your project root and add:
 
 ```env
-VITE_SUPABASE_URL=https://rruxahevlukbyvttvukv.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJydXhhaGV2bHVrYnl2dHR2dWt2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkxNzgxODgsImV4cCI6MjA4NDc1NDE4OH0.17RtLk-VP1Bgo6FOMSj5MHVza_iyI9DTxBfZOERKH7I```
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key```
 
 **Replace the placeholder values with your actual Supabase credentials.**
 
