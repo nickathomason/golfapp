@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from './supabaseClient'
+import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
 import Summary from './components/Summary'
 import Players from './components/Players'
@@ -20,14 +20,93 @@ const getCategoryLabel = (category) => {
   return labels[category] || category
 }
 
+// Today's date where the user is (toISOString() would give the UTC date)
+const todayLocal = () => {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function useOnline() {
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
+  return online
+}
+
 function useSession() {
   const [session, setSession] = useState(null)
+  const [resettingPassword, setResettingPassword] = useState(openedFromResetLink)
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s)
+      if (event === 'PASSWORD_RECOVERY') setResettingPassword(true)
+    })
     return () => subscription.unsubscribe()
   }, [])
-  return session
+  return { session, resettingPassword, finishReset: () => setResettingPassword(false) }
+}
+
+function SetPasswordView({ onDone }) {
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState(null)
+
+  const save = async (e) => {
+    e.preventDefault()
+    if (password !== confirmPassword) return setMessage('Passwords do not match.')
+    if (password.length < 6) return setMessage('Password must be at least 6 characters.')
+    setMessage(null)
+    setLoading(true)
+    const { error } = await supabase.auth.updateUser({ password })
+    setLoading(false)
+    if (error) return setMessage(error.message)
+    alert('Password updated.')
+    onDone()
+  }
+
+  return (
+    <div className="min-h-screen grid place-items-center p-4 sm:p-6">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow p-6 space-y-4">
+        <h1 className="text-2xl font-bold">Set a new password</h1>
+        {message && <p className="text-sm text-gray-700" role="alert">{message}</p>}
+        <form onSubmit={save} className="space-y-3">
+          <input
+            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
+            type="password"
+            placeholder="New password"
+            aria-label="New password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+            autoComplete="new-password"
+          />
+          <input
+            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
+            type="password"
+            placeholder="Confirm new password"
+            aria-label="Confirm new password"
+            value={confirmPassword}
+            onChange={e => setConfirmPassword(e.target.value)}
+            required
+            autoComplete="new-password"
+          />
+          <button type="submit" disabled={loading} className="w-full bg-black text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
+            {loading ? 'Saving…' : 'Save password'}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
 }
 
 function AuthView() {
@@ -36,7 +115,7 @@ function AuthView() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [isSignUp, setIsSignUp] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState(null)
+  const [message, setMessage] = useState(authLinkError)
   const [forgotPassword, setForgotPassword] = useState(false)
   const [forgotSent, setForgotSent] = useState(false)
 
@@ -97,6 +176,7 @@ function AuthView() {
             </>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3">
+              {message && <p className="text-sm text-gray-700" role="alert">{message}</p>}
               <input
                 className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
                 type="email"
@@ -171,7 +251,7 @@ function AuthView() {
             {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
           </button>
           {!isSignUp && (
-            <button type="button" onClick={() => setForgotPassword(true)} className="text-gray-600 hover:text-gray-800 min-h-[44px] flex items-center justify-center">
+            <button type="button" onClick={() => { setForgotPassword(true); setMessage(null) }} className="text-gray-600 hover:text-gray-800 min-h-[44px] flex items-center justify-center">
               Forgot password?
             </button>
           )}
@@ -182,7 +262,7 @@ function AuthView() {
 }
 
 function NewRound({ me, onCreated }){
-  const [played_on, setPlayedOn] = useState(new Date().toISOString().slice(0,10))
+  const [played_on, setPlayedOn] = useState(todayLocal)
   const [course, setCourse] = useState('')
   const [tee_set, setTee] = useState('Blue')
   const [courses, setCourses] = useState([])
@@ -362,7 +442,7 @@ function ParticipantList({ round }){
   )
 }
 
-function ResultsEditor({ round, onRoundClosed }){
+function ResultsEditor({ round, canManage, onRoundClosed }){
   const [category, setCategory] = useState('front')
   const [winnerId, setWinnerId] = useState('')
   const [players, setPlayers] = useState([])
@@ -409,7 +489,7 @@ function ResultsEditor({ round, onRoundClosed }){
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2 items-center">
+      {canManage && <div className="flex flex-wrap gap-2 items-center">
         <select className="border rounded-lg px-3 py-2 min-h-[44px] text-base flex-1 min-w-0" value={category} onChange={e=>setCategory(e.target.value)}>
           {['front','back','overall','net_overall','teams','greenie_1','greenie_2','greenie_3','greenie_4'].map(c=> (
             <option key={c} value={c}>{getCategoryLabel(c)}</option>
@@ -421,7 +501,7 @@ function ResultsEditor({ round, onRoundClosed }){
         </select>
         <button onClick={addWinner} className="min-h-[44px] px-4 py-2 bg-black text-white rounded-lg text-base">Add Winner</button>
         <button onClick={closeRound} className="min-h-[44px] px-4 py-2 border rounded-lg text-base">Close & Payout</button>
-      </div>
+      </div>}
       <div>
         <h4 className="font-semibold">Results</h4>
         <ul className="list-disc ml-5">
@@ -501,7 +581,7 @@ function Ledger({ round, refreshKey }){
   )
 }
 
-function Rounds() {
+function Rounds({ online }) {
   const [rounds, setRounds] = useState([])
   const [selected, setSelected] = useState(null)
   const [me, setMe] = useState(null)
@@ -509,18 +589,16 @@ function Rounds() {
   const [ledgerRefresh, setLedgerRefresh] = useState(0)
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
 
-  const loadRounds = async () => {
-    const { data } = await supabase.from('rounds').select('*').order('played_on', { ascending: false })
-    setRounds(data||[])
-  }
-
+  // Runs again when the connection comes back, in case the first load failed offline
   useEffect(()=>{
+    if (me) return;
     (async()=>{
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
       // Try to get existing profile
-      let { data: prof, error: profError } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+      let { data: prof, error: profError } = await supabase.from('profiles').select('id, display_name').eq('id', user.id).maybeSingle()
+      if (profError) return
 
       // If no profile exists, create one
       if (!prof) {
@@ -530,21 +608,9 @@ function Rounds() {
           email: user.email
         }
 
-        const { data: newProf, error } = await supabase.from('profiles').upsert(profileData).select().single()
-
-        if (error) {
-          // Try a different approach - insert without select
-          const { error: insertError } = await supabase.from('profiles').insert(profileData)
-          if (insertError) {
-            return
-          } else {
-            // Try to fetch the profile again
-            const { data: fetchedProf } = await supabase.from('profiles').select('*').eq('id', user.id).single()
-            prof = fetchedProf
-          }
-        } else {
-          prof = newProf
-        }
+        const { data: newProf, error } = await supabase.from('profiles').insert(profileData).select('id, display_name').single()
+        if (error) return
+        prof = newProf
       }
 
       setMe(prof)
@@ -552,7 +618,10 @@ function Rounds() {
       const { data } = await supabase.from('rounds').select('*').order('played_on', { ascending: false })
       setRounds(data||[])
     })()
-  },[])
+  },[online])
+
+  // The database only lets a round's creator change it
+  const canManage = Boolean(me && selected && selected.created_by === me.id)
 
   return (
     <div className="space-y-4">
@@ -635,20 +704,21 @@ function Rounds() {
               <div className="p-4 bg-white rounded-2xl shadow space-y-4">
                 <div className="flex flex-wrap gap-2 justify-between items-center">
                   <h2 className="text-xl font-bold truncate min-w-0">Round • {selected.played_on}</h2>
-                  <button
+                  {canManage && <button
                     onClick={() => setShowAdmin(!showAdmin)}
                     className="min-h-[44px] px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-base shrink-0"
                   >
                     {showAdmin ? 'Hide Admin' : 'Round Admin'}
-                  </button>
+                  </button>}
                 </div>
 
-                {showAdmin ? (
+                {showAdmin && canManage ? (
                   <RoundAdmin
+                    key={selected.id}
                     round={selected}
-                    onRoundUpdated={() => {
-                      // Reload rounds and selected round
-                      loadRounds()
+                    onRoundUpdated={(updates) => {
+                      setSelected(prev => ({ ...prev, ...updates }))
+                      setRounds(prev => prev.map(r => r.id === selected.id ? { ...r, ...updates } : r))
                     }}
                   />
                 ) : (
@@ -656,6 +726,7 @@ function Rounds() {
                     <ParticipantList round={selected} />
                     <ResultsEditor
                       round={selected}
+                      canManage={canManage}
                       onRoundClosed={() => setLedgerRefresh(prev => prev + 1)}
                     />
                     <Ledger round={selected} refreshKey={ledgerRefresh} />
@@ -671,17 +742,25 @@ function Rounds() {
 }
 
 export default function App(){
-  const session = useSession()
+  const { session, resettingPassword, finishReset } = useSession()
+  const online = useOnline()
   const signOut = () => supabase.auth.signOut()
-  if (!session) return <AuthView />
+  const offlineBanner = !online && (
+    <p role="status" className="bg-yellow-100 text-yellow-900 text-sm px-3 py-2 text-center">
+      You're offline. Changes can't be saved until you reconnect.
+    </p>
+  )
+  if (!session) return <>{offlineBanner}<AuthView /></>
+  if (resettingPassword) return <>{offlineBanner}<SetPasswordView onDone={finishReset} /></>
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="px-3 py-3 sm:p-4 flex justify-between items-center gap-2">
         <h1 className="text-lg font-bold truncate min-w-0">Golf Group Tracker</h1>
         <button onClick={signOut} className="min-h-[44px] min-w-[44px] shrink-0 border rounded-lg px-3 py-2 text-base">Sign out</button>
       </header>
+      {offlineBanner}
       <main className="px-3 py-3 sm:p-4 max-w-5xl mx-auto">
-        <Rounds />
+        <Rounds online={online} />
       </main>
     </div>
   )

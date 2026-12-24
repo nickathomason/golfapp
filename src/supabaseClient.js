@@ -11,4 +11,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Missing Supabase environment variables. Please check your .env.local file.')
 }
 
+// Auth emails link back here with their outcome in the URL hash. Read it before
+// createClient(), which consumes and clears the hash.
+const authHash = new URLSearchParams(window.location.hash.slice(1))
+export const openedFromResetLink = authHash.get('type') === 'recovery'
+export const authLinkError = authHash.get('error_description')
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)

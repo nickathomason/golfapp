@@ -202,33 +202,33 @@ export default function Summary() {
           <p className="text-gray-500 text-center py-8">No data for selected time period</p>
         ) : (
           <div className="overflow-x-auto -mx-2 sm:mx-0">
-            <table className="min-w-full text-base" role="grid">
+            <table className="min-w-full text-sm sm:text-base" role="grid">
               <thead className="bg-gray-100 border-b">
                 <tr>
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Rank</th>
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Player</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Rounds</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Avg/Round</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Total</th>
+                  <th className="text-left py-3 px-2 sm:px-4 font-semibold text-gray-700">Rank</th>
+                  <th className="text-left py-3 px-2 sm:px-4 font-semibold text-gray-700">Player</th>
+                  <th className="text-right py-3 px-2 sm:px-4 font-semibold text-gray-700">Rounds</th>
+                  <th className="text-right py-3 px-2 sm:px-4 font-semibold text-gray-700">Avg</th>
+                  <th className="text-right py-3 px-2 sm:px-4 font-semibold text-gray-700">Total</th>
                 </tr>
               </thead>
               <tbody>
                 {playerTotals.map((player, index) => (
                   <tr key={player.name} className="border-b hover:bg-gray-50">
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-2 sm:px-4">
                       {index === 0 && '🥇'}
                       {index === 1 && '🥈'}
                       {index === 2 && '🥉'}
                       {index > 2 && `${index + 1}`}
                     </td>
-                    <td className="py-3 px-4 font-medium">{player.name}</td>
-                    <td className="text-right py-3 px-4 text-gray-600">{player.roundsPlayed}</td>
-                    <td className={`text-right py-3 px-4 ${
+                    <td className="py-3 px-2 sm:px-4 font-medium">{player.name}</td>
+                    <td className="text-right py-3 px-2 sm:px-4 text-gray-600">{player.roundsPlayed}</td>
+                    <td className={`text-right py-3 px-2 sm:px-4 ${
                       player.avgPerRound >= 0 ? 'text-green-600' : 'text-red-600'
                     }`}>
                       ${player.avgPerRound.toFixed(2)}
                     </td>
-                    <td className={`text-right py-3 px-4 font-bold text-lg ${
+                    <td className={`text-right py-3 px-2 sm:px-4 font-bold sm:text-lg ${
                       player.total >= 0 ? 'text-green-600' : 'text-red-600'
                     }`}>
                       ${player.total.toFixed(2)}

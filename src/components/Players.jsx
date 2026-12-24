@@ -25,9 +25,7 @@ export default function Players({ currentUser }) {
     try {
       setLoading(true)
       const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('display_name')
+        .rpc('list_players')
 
       if (error) {
         console.error('Error loading players:', error)
@@ -366,6 +364,12 @@ export default function Players({ currentUser }) {
                       Notes
                     </label>
                     <p className="text-gray-900 whitespace-pre-wrap">{selectedPlayer.notes}</p>
+                  </div>
+                )}
+
+                {!selectedPlayer.contact_visible && (
+                  <div className="p-3 bg-gray-50 rounded text-sm text-gray-600">
+                    Contact details appear once you've been in a round together.
                   </div>
                 )}
 
