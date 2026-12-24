@@ -4,7 +4,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ## Features
 
-- **Authentication**: Magic link email login
+- **Authentication**: Email and password login, with password reset
 - **Round Management**: Create and manage golf rounds
 - **Player Management**: Add/remove players from rounds
 - **Results Tracking**: Track winners across multiple categories (front, back, overall, net, teams, greenies)
@@ -20,12 +20,16 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-In your Supabase project SQL editor, run these files **in order**:
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `19_security_and_payout_fixes.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-1. `sql/01_schema.sql` - Creates all tables, triggers, and functions
-2. `sql/02_rls_rpc.sql` - Sets up Row Level Security policies and RPC functions
+**Existing project:** run `sql/19_security_and_payout_fixes.sql`. It replaces all access policies on the app's tables with a known set, and is safe to run again.
 
-**Important**: Use only these two SQL files. Files in `sql/archive/` are from previous migrations and should not be used.
+Files in `sql/archive/` are from previous migrations and should not be used. Some of them create policies that let every user see or change everything.
+
+Then, in the Supabase dashboard under Authentication:
+
+- **URL Configuration:** set the Site URL to your deployed address and add it to the redirect URLs, so password reset emails open the app.
+- **Sign-ups:** once your group has registered, turn off new user sign-ups. Anyone who signs up can see player names and handicaps.
 
 ### 2. Environment Configuration
 
@@ -82,6 +86,15 @@ The `dist/` folder can be deployed to any static hosting service:
 - **Cloudflare Pages**: Connect Git repo
 - **GitHub Pages**: Push `dist/` to `gh-pages` branch
 
+### Install on a Phone
+
+The deployed site must use HTTPS.
+
+- **iPhone:** open it in Safari, tap Share, then Add to Home Screen
+- **Android:** open it in Chrome, tap the menu, then Add to Home screen or Install app
+
+The installed app opens without a signal, but loading and saving rounds needs a connection.
+
 ### Environment Variables in Production
 
 Make sure to set these environment variables in your hosting platform:
@@ -102,6 +115,8 @@ golf-tracker/
 ├── sql/
 │   ├── 01_schema.sql              # Database schema
 │   ├── 02_rls_rpc.sql             # Security policies & RPC functions
+│   ├── 03_... to 18_...           # Later changes, run in number order
+│   ├── 19_security_and_payout_fixes.sql  # Current policies and payout rules
 │   └── archive/                   # Historical migration files (unused)
 ├── .env.example                   # Environment variables template
 ├── .gitignore                     # Git ignore rules
@@ -125,14 +140,16 @@ golf-tracker/
 ## Security
 
 - Row Level Security (RLS) enabled on all tables
-- Users can only access rounds they participate in
-- Magic link authentication via Supabase Auth
+- Users can only access rounds they participate in or created
+- Only a round's creator can edit it, add winners or close it
+- Email, phone, GHIN and notes are visible only to people who have shared a round
+- Email and password authentication via Supabase Auth
 - Environment variables protected by `.gitignore`
 
 ## Troubleshooting
 
 **Issue**: "No data showing after login"
-- Verify you ran both SQL files in order
+- Verify you ran all the SQL files in order
 - Check your `.env.local` has correct Supabase credentials
 - Check browser console for errors
 

@@ -17,56 +17,39 @@ create or replace function is_round_user(p_round uuid) returns boolean as $$
   );
 $$ language sql stable;
 
--- PROFILES policies (drop any existing first)
-drop policy if exists "profiles_select_self" on profiles;
-drop policy if exists "profiles_upsert_self" on profiles;
-drop policy if exists "Enable read access for users based on user_id" on profiles;
-drop policy if exists "Enable insert for users based on user_id" on profiles;
-drop policy if exists "Enable update for users based on user_id" on profiles;
-
-create policy "profiles_select_self" on profiles
+-- PROFILES policies
+create policy if not exists "profiles_select_self" on profiles
   for select using (id = auth.uid());
-create policy "profiles_upsert_self" on profiles
+create policy if not exists "profiles_upsert_self" on profiles
   for all using (id = auth.uid()) with check (id = auth.uid());
 
--- ROUNDS (drop existing first)
-drop policy if exists "rounds_select_participants" on rounds;
-drop policy if exists "rounds_insert_auth" on rounds;
-drop policy if exists "rounds_update_creator" on rounds;
-
-create policy "rounds_select_participants" on rounds
+-- ROUNDS
+create policy if not exists "rounds_select_participants" on rounds
   for select using (is_round_user(id));
-create policy "rounds_insert_auth" on rounds
+create policy if not exists "rounds_insert_auth" on rounds
   for insert with check (auth.uid() is not null);
-create policy "rounds_update_creator" on rounds
+create policy if not exists "rounds_update_creator" on rounds
   for update using (created_by = auth.uid());
 
--- ROUND_PLAYERS (drop existing first)
-drop policy if exists "rp_select" on round_players;
-drop policy if exists "rp_insert_creator_or_self" on round_players;
-drop policy if exists "rp_delete_creator" on round_players;
-
-create policy "rp_select" on round_players
+-- ROUND_PLAYERS
+create policy if not exists "rp_select" on round_players
   for select using (is_round_user(round_id));
-create policy "rp_insert_creator_or_self" on round_players
+create policy if not exists "rp_insert_creator_or_self" on round_players
   for insert with check (
     auth.uid() is not null and (
       exists (select 1 from rounds r where r.id = round_id and r.created_by = auth.uid())
       or player_id = auth.uid()
     )
   );
-create policy "rp_delete_creator" on round_players
+create policy if not exists "rp_delete_creator" on round_players
   for delete using (
     exists (select 1 from rounds r where r.id = round_id and r.created_by = auth.uid())
   );
 
--- SCORES (drop existing first)
-drop policy if exists "scores_select" on scores;
-drop policy if exists "scores_upsert_self_or_creator" on scores;
-
-create policy "scores_select" on scores
+-- SCORES
+create policy if not exists "scores_select" on scores
   for select using (is_round_user(round_id));
-create policy "scores_upsert_self_or_creator" on scores
+create policy if not exists "scores_upsert_self_or_creator" on scores
   for all using (
     is_round_user(round_id) and (
       player_id = auth.uid() or exists (select 1 from rounds r where r.id = round_id and r.created_by = auth.uid())
@@ -77,27 +60,20 @@ create policy "scores_upsert_self_or_creator" on scores
     )
   );
 
--- CATEGORIES/RESULTS (drop existing first)
-drop policy if exists "cat_select" on round_categories;
-drop policy if exists "cat_update_creator" on round_categories;
-drop policy if exists "res_select" on round_results;
-drop policy if exists "res_upsert_creator" on round_results;
-
-create policy "cat_select" on round_categories for select using (is_round_user(round_id));
-create policy "cat_update_creator" on round_categories for update using (
+-- CATEGORIES/RESULTS
+create policy if not exists "cat_select" on round_categories for select using (is_round_user(round_id));
+create policy if not exists "cat_update_creator" on round_categories for update using (
   exists (select 1 from rounds r where r.id = round_id and r.created_by = auth.uid())
 );
-create policy "res_select" on round_results for select using (is_round_user(round_id));
-create policy "res_upsert_creator" on round_results for all using (
+create policy if not exists "res_select" on round_results for select using (is_round_user(round_id));
+create policy if not exists "res_upsert_creator" on round_results for all using (
   exists (select 1 from rounds r where r.id = round_id and r.created_by = auth.uid())
 ) with check (
   exists (select 1 from rounds r where r.id = round_id and r.created_by = auth.uid())
 );
 
--- LEDGER read (drop existing first)
-drop policy if exists "ledger_select_participants" on points_ledger;
-
-create policy "ledger_select_participants" on points_ledger
+-- LEDGER read
+create policy if not exists "ledger_select_participants" on points_ledger
   for select using (is_round_user(round_id));
 
 -- RPC: close_round
