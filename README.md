@@ -60,6 +60,25 @@ npm run dev
 
 The app will open at `http://localhost:5173`
 
+### Running Against a Local Database (optional)
+
+The app needs Supabase's login and API services, not just Postgres. The Supabase CLI runs all of them locally in Docker:
+
+```bash
+npx supabase init
+```
+
+In the new `supabase/config.toml`, set `site_url = "http://localhost:5173"`, then:
+
+```bash
+npx supabase start
+for f in sql/[0-9]*.sql; do
+  psql -v ON_ERROR_STOP=1 -f "$f" postgresql://postgres:postgres@localhost:54322/postgres || break
+done
+```
+
+Put the API URL and the anon (or publishable) key that `supabase start` prints into `.env.local`, then run `npm run dev`. Password reset emails are captured at `http://localhost:54324`.
+
 ## Available Scripts
 
 - `npm run dev` - Start development server

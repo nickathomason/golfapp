@@ -112,6 +112,18 @@ create policy "courses_select_authenticated" on courses
 create policy "courses_insert_authenticated" on courses
   for insert to authenticated with check (true);
 
+-- Table access for signed-in users. Older Supabase projects granted this automatically;
+-- newer ones need it spelled out. The policies above still decide which rows are allowed.
+grant usage on schema public to authenticated;
+grant insert, update on profiles to authenticated;  -- reading is limited in step 4
+grant select, insert, update on rounds to authenticated;
+grant select, insert, delete on round_players to authenticated;
+grant select, insert, update, delete on scores, round_results to authenticated;
+grant select, update on round_categories to authenticated;
+grant select on points_ledger to authenticated;
+grant select, insert on courses to authenticated;
+grant execute on function is_round_user(uuid), is_round_creator(uuid) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 4. Contact details. Everyone signed in can read names and handicaps (needed to
 --    pick golfers). The other columns come only through list_players().
