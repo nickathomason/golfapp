@@ -23,7 +23,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 **New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `20_heritage_course_holes.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run `sql/20_heritage_course_holes.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details to the existing `course_holes`, `course_tees`, and `course_hole_yardages` tables.
 
 Files in `sql/archive/` are from previous migrations and should not be used. Some of them create policies that let every user see or change everything.
 
@@ -154,8 +154,9 @@ golf-tracker/
 - **rounds** - Golf rounds with date, course, and tee set
 - **round_players** - Player participation in rounds
 - **scores** - Per-hole gross strokes
-- **course_holes** - Par and stroke index for a course
-- **course_tee_yards** - Yardage for each tee and hole
+- **course_holes** - Par and handicap stroke index for each course hole
+- **course_tees** - Tees for a course
+- **course_hole_yardages** - Yardage for each hole and tee
 - **round_categories** - Category weights for pot distribution
 - **round_results** - Winners per category per round
 - **points_ledger** - Points transactions and payouts
