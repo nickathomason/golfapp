@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
+import { readProfilePhotoFile } from '../profilePhotos'
+import PlayerAvatar from './PlayerAvatar'
 
 export default function Players({ currentUser }) {
   const [players, setPlayers] = useState([])
@@ -8,6 +10,7 @@ export default function Players({ currentUser }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null)
+  const [photoError, setPhotoError] = useState(null)
   const [formData, setFormData] = useState({
     display_name: '',
     email: '',
@@ -54,6 +57,17 @@ export default function Players({ currentUser }) {
     })
     setEditMode(false)
     setMessage(null)
+    setPhotoError(null)
+  }
+
+  const choosePhoto = async (file) => {
+    setPhotoError(null)
+    try {
+      const photo = await readProfilePhotoFile(file)
+      handleInputChange('profile_picture_url', photo)
+    } catch (error) {
+      setPhotoError(error.message)
+    }
   }
 
   const handleInputChange = (field, value) => {
@@ -131,17 +145,7 @@ export default function Players({ currentUser }) {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    {player.profile_picture_url ? (
-                      <img
-                        src={player.profile_picture_url}
-                        alt={player.display_name}
-                        className="w-10 h-10 rounded-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center text-gray-600 font-semibold">
-                        {player.display_name?.charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <PlayerAvatar name={player.display_name} photoUrl={player.profile_picture_url} size="md" />
                     <div>
                       <div className="font-medium">{player.display_name}</div>
                       {player.handicap_index && (
@@ -180,17 +184,11 @@ export default function Players({ currentUser }) {
             )}
             <div className="flex justify-between items-start gap-2 mb-6">
               <div className="flex items-center gap-3 min-w-0">
-                {selectedPlayer.profile_picture_url ? (
-                  <img
-                    src={selectedPlayer.profile_picture_url}
-                    alt={selectedPlayer.display_name}
-                    className="w-16 h-16 shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-16 h-16 shrink-0 rounded-full bg-gray-300 flex items-center justify-center text-gray-600 font-bold text-2xl">
-                    {selectedPlayer.display_name?.charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <PlayerAvatar
+                  name={selectedPlayer.display_name}
+                  photoUrl={editMode ? formData.profile_picture_url : selectedPlayer.profile_picture_url}
+                  size="lg"
+                />
                 <div>
                   <h2 className="text-xl font-bold leading-tight">{selectedPlayer.display_name}</h2>
                   {selectedPlayer.handicap_index && (
@@ -279,17 +277,35 @@ export default function Players({ currentUser }) {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Profile Picture URL
+                    Profile photo
                   </label>
-                  <input
-                    type="url"
-                    value={formData.profile_picture_url}
-                    onChange={(e) => handleInputChange('profile_picture_url', e.target.value)}
-                    className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-                    placeholder="https://example.com/photo.jpg"
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="min-h-[44px] inline-flex items-center px-4 py-2 border rounded-lg text-base cursor-pointer">
+                      Choose photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0]
+                          event.target.value = ''
+                          if (file) choosePhoto(file)
+                        }}
+                      />
+                    </label>
+                    {formData.profile_picture_url && (
+                      <button
+                        type="button"
+                        className="min-h-[44px] px-4 py-2 text-base text-red-700"
+                        onClick={() => handleInputChange('profile_picture_url', '')}
+                      >
+                        Remove photo
+                      </button>
+                    )}
+                  </div>
+                  {photoError && <p className="mt-1 text-sm text-red-700" role="alert">{photoError}</p>}
                   <p className="text-xs text-gray-500 mt-1">
-                    Enter a URL to an image (e.g., from Imgur, Google Photos, etc.)
+                    The photo is cropped to a square and saved with your profile.
                   </p>
                 </div>
 

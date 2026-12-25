@@ -6,6 +6,7 @@ import { holesWonLeaderboard } from '../leaderboard'
 import { heritageNineLabel, holeImageUrl, nearbyHoleNumbers, preloadHoleImages } from '../holeImages'
 import { loadHeritageHoles } from '../loadHeritageHoles'
 import { firstOpenHole } from '../rounds'
+import { profilePhotoUrl } from '../profilePhotos'
 import { playerProgress, scoreKey } from '../scoring'
 import { isNetworkError } from '../scoreSync'
 import { useGreenies } from '../useGreenies'
@@ -60,7 +61,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         .map((row) => ({
           player_id: row.player_id,
           name: row.profiles?.display_name || 'Player',
-          photoUrl: row.profiles?.profile_picture_url || '',
+          photoUrl: profilePhotoUrl(row.profiles?.display_name, row.profiles?.profile_picture_url),
           team: row.team,
           tee: row.tee_set || round.tee_set,
           playingHandicap: row.playing_handicap
