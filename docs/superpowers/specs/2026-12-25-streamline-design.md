@@ -64,4 +64,6 @@ The app proposes each winner; the round's creator can change any of them before 
 
 ## 7. Stats
 
-- Putts, tee shots and first-putt distances are shown per player for a round.
+- Putts, tee shots, first-putt distances and notes are shown per player for a round, under "Putts and tee shots" on the settle-up and closed screens.
+- Putts: total, average a hole, one-putts, and three-putts or worse. Tee shots: how many were hit, and the misses by direction. First putt: average distance.
+- Only holes where the stat was entered are counted. Players who entered nothing are left out, and the section is hidden when nobody entered anything.
