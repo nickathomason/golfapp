@@ -4,7 +4,10 @@ import RoundAdmin from './components/RoundAdmin'
 import Summary from './components/Summary'
 import Players from './components/Players'
 import HeritageScorecard from './components/HeritageScorecard'
-import { isHeritageCourse, teeOptionsForCourse } from './heritage'
+import RoundSetup from './components/RoundSetup'
+import HoleScoring from './components/HoleScoring'
+import ScoreConfirm from './components/ScoreConfirm'
+import { isHeritageCourse } from './heritage'
 
 // Helper function to get friendly category names
 const getCategoryLabel = (category) => {
@@ -20,13 +23,6 @@ const getCategoryLabel = (category) => {
     'greenie_4': 'Greenie 4'
   }
   return labels[category] || category
-}
-
-// Today's date where the user is (toISOString() would give the UTC date)
-const todayLocal = () => {
-  const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 function useOnline() {
@@ -263,166 +259,6 @@ function AuthView() {
   )
 }
 
-function NewRound({ me, onCreated }){
-  const [played_on, setPlayedOn] = useState(todayLocal)
-  const [course, setCourse] = useState('')
-  const [tee_set, setTee] = useState('Blue')
-  const [courses, setCourses] = useState([])
-  const [showNewCourse, setShowNewCourse] = useState(false)
-  const [newCourseName, setNewCourseName] = useState('')
-
-  const teeOptions = teeOptionsForCourse(course)
-
-  useEffect(() => {
-    loadCourses()
-  }, [])
-
-  const loadCourses = async () => {
-    const { data, error } = await supabase
-      .from('courses')
-      .select('*')
-      .order('name')
-    if (!error && data) {
-      setCourses(data)
-      if (data.length > 0 && !course) {
-        setCourse(data[0].name)
-      }
-    }
-  }
-
-  const addNewCourse = async () => {
-    if (!newCourseName.trim()) {
-      alert('Please enter a course name')
-      return
-    }
-
-    const { data, error } = await supabase
-      .from('courses')
-      .insert({ name: newCourseName.trim() })
-      .select()
-      .single()
-
-    if (error) {
-      alert(`Error adding course: ${error.message}`)
-      return
-    }
-
-    await loadCourses()
-    setCourse(data.name)
-    setNewCourseName('')
-    setShowNewCourse(false)
-  }
-
-  const create = async () => {
-    if (!course || !tee_set) {
-      alert('Please select a course and tee set')
-      return
-    }
-
-    const { data, error } = await supabase.from('rounds').insert({ played_on, course, tee_set, created_by: me.id }).select('*').single()
-
-    if (error) {
-      alert(`Error creating round: ${error.message}`)
-      return
-    }
-
-    // Automatically add the creator to the round
-    const { error: playerError } = await supabase.from('round_players').insert({
-      round_id: data.id,
-      player_id: me.id
-    })
-
-    if (playerError) {
-      // Don't fail the round creation, just log the error
-    }
-
-    onCreated(data)
-  }
-
-  return (
-    <div className="space-y-2">
-      <input
-        className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-        type="date"
-        value={played_on}
-        onChange={e=>setPlayedOn(e.target.value)}
-      />
-
-      {/* Course Selection */}
-      <div>
-        <select
-          className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-          value={course}
-          onChange={e => {
-            if (e.target.value === '__new__') {
-              setShowNewCourse(true)
-            } else {
-              const nextCourse = e.target.value
-              setCourse(nextCourse)
-              const nextTees = teeOptionsForCourse(nextCourse)
-              if (!nextTees.includes(tee_set)) setTee(nextTees.includes('Blue') ? 'Blue' : nextTees[0])
-            }
-          }}
-        >
-          <option value="">Select course...</option>
-          {courses.map(c => (
-            <option key={c.id} value={c.name}>{c.name}</option>
-          ))}
-          <option value="__new__">+ Add New Course</option>
-        </select>
-
-        {showNewCourse && (
-          <div className="mt-2 p-2 border rounded-lg bg-gray-50">
-            <input
-              className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base mb-2"
-              placeholder="New course name"
-              value={newCourseName}
-              onChange={e => setNewCourseName(e.target.value)}
-              onKeyPress={e => e.key === 'Enter' && addNewCourse()}
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={addNewCourse}
-                className="flex-1 min-h-[44px] bg-green-500 text-white rounded-lg px-3 py-2 text-base"
-              >
-                Add
-              </button>
-              <button
-                onClick={() => {
-                  setShowNewCourse(false)
-                  setNewCourseName('')
-                }}
-                className="flex-1 min-h-[44px] bg-gray-300 text-gray-700 rounded-lg px-3 py-2 text-base"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Tee Set Selection */}
-      <select
-        className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-        value={tee_set}
-        onChange={e=>setTee(e.target.value)}
-      >
-        {teeOptions.map(tee => (
-          <option key={tee} value={tee}>{tee}</option>
-        ))}
-      </select>
-
-      <button
-        onClick={create}
-        className="w-full min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base hover:bg-gray-800 disabled:opacity-50"
-        disabled={!course || !tee_set}
-      >
-        Create Round
-      </button>
-    </div>
-  )
-}
-
 // AddSelf component removed - replaced with RoundAdmin functionality
 
 function ParticipantList({ round }){
@@ -488,6 +324,7 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
       alert(`Error closing round: ${error.message}`)
       return
     }
+    await supabase.from('rounds').update({ phase: 'closed' }).eq('id', round.id)
     alert('Round closed. Payouts calculated.')
     if (onRoundClosed) onRoundClosed()
   }
@@ -593,6 +430,7 @@ function Rounds({ online }) {
   const [showAdmin, setShowAdmin] = useState(false)
   const [ledgerRefresh, setLedgerRefresh] = useState(0)
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
+  const [settingUp, setSettingUp] = useState(false)
 
   // Runs again when the connection comes back, in case the first load failed offline
   useEffect(()=>{
@@ -677,12 +515,30 @@ function Rounds({ online }) {
             <div className="p-4 bg-white rounded-2xl shadow">
               <h3 className="font-bold mb-2">New Round</h3>
               {me ? (
-                <>
-                  <div className="text-sm text-gray-600 mb-2">
-                    Logged in as: {me.display_name}
-                  </div>
-                  <NewRound me={me} onCreated={(r)=>{ setRounds([r, ...rounds]); setSelected(r) }} />
-                </>
+                settingUp ? (
+                  <RoundSetup
+                    me={me}
+                    onCancel={() => setSettingUp(false)}
+                    onCreated={(r) => {
+                      setRounds([r, ...rounds])
+                      setSelected(r)
+                      setSettingUp(false)
+                    }}
+                  />
+                ) : (
+                  <>
+                    <div className="text-sm text-gray-600 mb-2">
+                      Logged in as: {me.display_name}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSettingUp(true)}
+                      className="w-full min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base"
+                    >
+                      Start a round
+                    </button>
+                  </>
+                )
               ) : (
                 <div className="text-sm text-gray-600">Loading user profile...</div>
               )}
@@ -730,6 +586,44 @@ function Rounds({ online }) {
                       setRounds(prev => prev.map(r => r.id === selected.id ? { ...r, ...updates } : r))
                     }}
                   />
+                ) : selected.phase === 'scoring' ? (
+                  <HoleScoring
+                    key={selected.id}
+                    round={selected}
+                    me={me}
+                    canManage={canManage}
+                    onPhaseChange={(phase) => {
+                      setSelected((prev) => ({ ...prev, phase }))
+                      setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase } : round))
+                    }}
+                  />
+                ) : selected.phase === 'confirm' ? (
+                  <ScoreConfirm
+                    key={selected.id}
+                    round={selected}
+                    me={me}
+                    canManage={canManage}
+                    onPhaseChange={(phase) => {
+                      setSelected((prev) => ({ ...prev, phase }))
+                      setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase } : round))
+                    }}
+                  />
+                ) : selected.phase === 'settle' || selected.phase === 'closed' ? (
+                  <>
+                    {isHeritageCourse(selected.course) && (
+                      <HeritageScorecard key={selected.id} round={selected} me={me} canManage={canManage} />
+                    )}
+                    <ResultsEditor
+                      round={selected}
+                      canManage={canManage && selected.phase !== 'closed'}
+                      onRoundClosed={() => {
+                        setLedgerRefresh(prev => prev + 1)
+                        setSelected((prev) => ({ ...prev, phase: 'closed' }))
+                        setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase: 'closed' } : round))
+                      }}
+                    />
+                    <Ledger round={selected} refreshKey={ledgerRefresh} />
+                  </>
                 ) : (
                   <>
                     {isHeritageCourse(selected.course) && (
