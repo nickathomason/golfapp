@@ -100,7 +100,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
                     type="button"
                     aria-pressed={selected}
                     onClick={() => onChange({ drive_result: selected ? null : result })}
-                    className={`min-h-[44px] rounded-lg border px-2 py-2 text-base ${selected ? 'bg-black text-white border-black' : 'bg-white'}`}
+                    className={`min-h-[44px] rounded-lg border px-2 py-2 text-base ${selected ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white'}`}
                   >
                     {result}
                   </button>

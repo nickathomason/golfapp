@@ -9,8 +9,10 @@ import HoleScoring from './components/HoleScoring'
 import ScoreConfirm from './components/ScoreConfirm'
 import RoundsHome from './components/RoundsHome'
 import SettleUp from './components/SettleUp'
+import TabBar from './components/TabBar'
 import { CATEGORY_ORDER, getCategoryLabel } from './categories'
 import { isHeritageCourse } from './heritage'
+import { formatMoney } from './money'
 import { findActiveRound, formatRoundDate } from './rounds'
 
 function useOnline() {
@@ -56,7 +58,6 @@ function SetPasswordView({ onDone }) {
     const { error } = await supabase.auth.updateUser({ password })
     setLoading(false)
     if (error) return setMessage(error.message)
-    alert('Password updated.')
     onDone()
   }
 
@@ -86,7 +87,7 @@ function SetPasswordView({ onDone }) {
             required
             autoComplete="new-password"
           />
-          <button type="submit" disabled={loading} className="w-full bg-black text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
+          <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
             {loading ? 'Saving…' : 'Save password'}
           </button>
         </form>
@@ -172,7 +173,7 @@ function AuthView() {
                 required
                 autoComplete="email"
               />
-              <button type="submit" disabled={loading} className="w-full bg-black text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
+              <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
                 {loading ? 'Sending…' : 'Send reset link'}
               </button>
               <button
@@ -228,7 +229,7 @@ function AuthView() {
               )}
             </>
           )}
-          <button type="submit" disabled={loading} className="w-full bg-black text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
+          <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
             {loading ? 'Please wait…' : isSignUp ? 'Sign up' : 'Sign in'}
           </button>
         </form>
@@ -276,6 +277,7 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
   const [winnerId, setWinnerId] = useState('')
   const [players, setPlayers] = useState([])
   const [rows, setRows] = useState([])
+  const [message, setMessage] = useState(null)
 
   useEffect(()=>{
     (async()=>{
@@ -296,8 +298,9 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
 
   const addWinner = async () => {
     if (!winnerId) return
+    setMessage(null)
     const { error } = await supabase.from('round_results').insert({ round_id: round.id, category, player_id: winnerId })
-    if (error) return alert(error.message)
+    if (error) return setMessage({ error: true, text: `The winner was not added: ${error.message}` })
     const { data: res } = await supabase
       .from('round_results')
       .select('*, profiles(display_name)')
@@ -307,13 +310,14 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
   }
 
   const closeRound = async () => {
-    const { data, error } = await supabase.rpc('close_round', { p_round: round.id })
+    setMessage(null)
+    const { error } = await supabase.rpc('close_round', { p_round: round.id })
     if (error) {
-      alert(`Error closing round: ${error.message}`)
+      setMessage({ error: true, text: `The round was not closed: ${error.message}` })
       return
     }
     await supabase.from('rounds').update({ phase: 'closed' }).eq('id', round.id)
-    alert('Round closed. Payouts calculated.')
+    setMessage({ error: false, text: 'Round closed. Payouts are in the totals below.' })
     if (onRoundClosed) onRoundClosed()
   }
 
@@ -329,9 +333,14 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
           <option value="">Select winner…</option>
           {players.map(p=> <option key={p.player_id} value={p.player_id}>{p.profiles?.display_name}</option>)}
         </select>
-        <button onClick={addWinner} className="min-h-[44px] px-4 py-2 bg-black text-white rounded-lg text-base">Add Winner</button>
-        <button onClick={closeRound} className="min-h-[44px] px-4 py-2 border rounded-lg text-base">Close & Payout</button>
+        <button onClick={addWinner} className="min-h-[44px] px-4 py-2 bg-emerald-800 text-white rounded-lg text-base">Add winner</button>
+        <button onClick={closeRound} className="min-h-[44px] px-4 py-2 border rounded-lg text-base">Close and pay out</button>
       </div>}
+      {message && (
+        <p className={`text-sm ${message.error ? 'text-red-700' : 'text-emerald-800'}`} role={message.error ? 'alert' : 'status'}>
+          {message.text}
+        </p>
+      )}
       <div>
         <h4 className="font-semibold">Results</h4>
         <ul className="list-disc ml-5">
@@ -376,8 +385,8 @@ function Ledger({ round, refreshKey }){
       </div>
       <ul className="list-disc ml-5 font-medium">
         {Object.entries(totals).map(([playerName,pt])=> (
-          <li key={playerName} className={pt >= 0 ? 'text-green-700' : 'text-red-700'}>
-            {playerName}: ${pt.toFixed(2)}
+          <li key={playerName} className={pt > 0 ? 'text-green-700' : pt < 0 ? 'text-red-700' : 'text-gray-700'}>
+            {playerName}: {formatMoney(pt)}
           </li>
         ))}
       </ul>
@@ -399,7 +408,7 @@ function Ledger({ round, refreshKey }){
                   <td className="py-1">{r.profiles?.display_name || r.player_id}</td>
                   <td className="py-1">{r.reason.replace('won:', '✓ ').replace('lost:', '✗ ')}</td>
                   <td className={`text-right py-1 ${Number(r.points) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    ${Number(r.points).toFixed(2)}
+                    {formatMoney(r.points)}
                   </td>
                 </tr>
               ))}
@@ -411,7 +420,7 @@ function Ledger({ round, refreshKey }){
   )
 }
 
-function Rounds({ online }) {
+function Rounds({ online, onSignOut }) {
   const [rounds, setRounds] = useState(null)
   const [selected, setSelected] = useState(null)
   const [me, setMe] = useState(null)
@@ -470,40 +479,6 @@ function Rounds({ online }) {
 
   return (
     <div className="space-y-4">
-      {/* Navigation Tabs - wrap on small screens, touch-friendly */}
-      <div className="flex flex-wrap gap-2 sm:gap-2">
-        <button
-          onClick={() => setCurrentView('rounds')}
-          className={`min-h-[44px] px-4 sm:px-6 py-2 rounded-lg font-medium text-base ${
-            currentView === 'rounds'
-              ? 'bg-blue-500 text-white'
-              : 'bg-white text-gray-700 hover:bg-gray-100'
-          }`}
-        >
-          Rounds
-        </button>
-        <button
-          onClick={() => setCurrentView('summary')}
-          className={`min-h-[44px] px-4 sm:px-6 py-2 rounded-lg font-medium text-base ${
-            currentView === 'summary'
-              ? 'bg-blue-500 text-white'
-              : 'bg-white text-gray-700 hover:bg-gray-100'
-          }`}
-        >
-          Leaderboard
-        </button>
-        <button
-          onClick={() => setCurrentView('players')}
-          className={`min-h-[44px] px-4 sm:px-6 py-2 rounded-lg font-medium text-base ${
-            currentView === 'players'
-              ? 'bg-blue-500 text-white'
-              : 'bg-white text-gray-700 hover:bg-gray-100'
-          }`}
-        >
-          Players
-        </button>
-      </div>
-
       {/* Summary View */}
       {currentView === 'summary' && <Summary />}
 
@@ -626,6 +601,16 @@ function Rounds({ online }) {
           )}
         </div>
       )}
+
+      {/* Kept off the round and setup screens, where it is never what someone is looking for */}
+      {!(currentView === 'rounds' && (selected || settingUp)) && (
+        <p className="text-sm text-gray-600 text-center">
+          {me ? `Signed in as ${me.display_name}. ` : ''}
+          <button type="button" onClick={onSignOut} className="min-h-[44px] px-2 text-blue-700">Sign out</button>
+        </p>
+      )}
+
+      <TabBar current={currentView} onChange={setCurrentView} />
     </div>
   )
 }
@@ -636,20 +621,16 @@ export default function App(){
   const signOut = () => supabase.auth.signOut()
   const offlineBanner = !online && (
     <p role="status" className="bg-yellow-100 text-yellow-900 text-sm px-3 py-2 text-center">
-      You're offline. Changes can't be saved until you reconnect.
+      You're offline. Scores you enter are kept on this phone and sent when you reconnect.
     </p>
   )
   if (!session) return <>{offlineBanner}<AuthView /></>
   if (resettingPassword) return <>{offlineBanner}<SetPasswordView onDone={finishReset} /></>
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="px-3 py-3 sm:p-4 flex justify-between items-center gap-2">
-        <h1 className="text-lg font-bold truncate min-w-0">Golf Group Tracker</h1>
-        <button onClick={signOut} className="min-h-[44px] min-w-[44px] shrink-0 border rounded-lg px-3 py-2 text-base">Sign out</button>
-      </header>
+    <div className="min-h-screen bg-gray-50 pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       {offlineBanner}
       <main className="px-3 py-3 sm:p-4 max-w-5xl mx-auto">
-        <Rounds online={online} />
+        <Rounds online={online} onSignOut={signOut} />
       </main>
     </div>
   )

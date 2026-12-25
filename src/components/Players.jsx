@@ -7,6 +7,7 @@ export default function Players({ currentUser }) {
   const [editMode, setEditMode] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState(null)
   const [formData, setFormData] = useState({
     display_name: '',
     email: '',
@@ -52,6 +53,7 @@ export default function Players({ currentUser }) {
       notes: player.notes || ''
     })
     setEditMode(false)
+    setMessage(null)
   }
 
   const handleInputChange = (field, value) => {
@@ -63,6 +65,7 @@ export default function Players({ currentUser }) {
 
     try {
       setSaving(true)
+      setMessage(null)
 
       const updates = {
         display_name: formData.display_name,
@@ -81,11 +84,11 @@ export default function Players({ currentUser }) {
 
       if (error) {
         console.error('Error updating profile:', error)
-        alert(`Error updating profile: ${error.message}`)
+        setMessage({ error: true, text: `Your profile was not saved: ${error.message}` })
         return
       }
 
-      alert('Profile updated successfully!')
+      setMessage({ error: false, text: 'Profile saved.' })
       setEditMode(false)
       await loadPlayers()
 
@@ -95,7 +98,7 @@ export default function Players({ currentUser }) {
 
     } catch (error) {
       console.error('Error saving profile:', error)
-      alert('Error saving profile')
+      setMessage({ error: true, text: 'Your profile was not saved.' })
     } finally {
       setSaving(false)
     }
@@ -107,13 +110,13 @@ export default function Players({ currentUser }) {
   }
 
   if (loading) {
-    return <div className="p-4">Loading players...</div>
+    return <p className="p-4 text-sm text-gray-600">Loading players…</p>
   }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {/* Player List */}
-      <div className="md:col-span-1">
+      {/* Player List: on a phone it gives way to the player that was tapped */}
+      <div className={`md:col-span-1 ${selectedPlayer ? 'hidden md:block' : ''}`}>
         <div className="bg-white p-4 rounded-2xl shadow">
           <h3 className="font-bold mb-4">Players ({players.length})</h3>
           <ul className="space-y-2">
@@ -123,7 +126,7 @@ export default function Players({ currentUser }) {
                   onClick={() => selectPlayer(player)}
                   className={`w-full text-left p-3 min-h-[44px] rounded-lg border transition-colors text-base ${
                     selectedPlayer?.id === player.id
-                      ? 'bg-blue-50 border-blue-500'
+                      ? 'bg-emerald-50 border-emerald-600'
                       : 'hover:bg-gray-50 border-gray-200'
                   }`}
                 >
@@ -158,26 +161,38 @@ export default function Players({ currentUser }) {
       {/* Player Detail */}
       <div className="md:col-span-2">
         {!selectedPlayer ? (
-          <div className="bg-white p-4 rounded-2xl shadow">
+          <div className="hidden md:block bg-white p-4 rounded-2xl shadow">
             <p className="text-gray-500 text-center py-8">Select a player to view details</p>
           </div>
         ) : (
           <div className="bg-white p-4 rounded-2xl shadow">
-            <div className="flex justify-between items-start mb-6">
-              <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => { setSelectedPlayer(null); setMessage(null) }}
+              className="md:hidden min-h-[44px] pr-2 text-base text-blue-700"
+            >
+              ‹ Players
+            </button>
+            {message && (
+              <p className={`mb-3 text-sm ${message.error ? 'text-red-700' : 'text-emerald-800'}`} role={message.error ? 'alert' : 'status'}>
+                {message.text}
+              </p>
+            )}
+            <div className="flex justify-between items-start gap-2 mb-6">
+              <div className="flex items-center gap-3 min-w-0">
                 {selectedPlayer.profile_picture_url ? (
                   <img
                     src={selectedPlayer.profile_picture_url}
                     alt={selectedPlayer.display_name}
-                    className="w-20 h-20 rounded-full object-cover"
+                    className="w-16 h-16 shrink-0 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="w-20 h-20 rounded-full bg-gray-300 flex items-center justify-center text-gray-600 font-bold text-2xl">
+                  <div className="w-16 h-16 shrink-0 rounded-full bg-gray-300 flex items-center justify-center text-gray-600 font-bold text-2xl">
                     {selectedPlayer.display_name?.charAt(0).toUpperCase()}
                   </div>
                 )}
                 <div>
-                  <h2 className="text-2xl font-bold">{selectedPlayer.display_name}</h2>
+                  <h2 className="text-xl font-bold leading-tight">{selectedPlayer.display_name}</h2>
                   {selectedPlayer.handicap_index && (
                     <p className="text-gray-600">Handicap: {Number(selectedPlayer.handicap_index).toFixed(1)}</p>
                   )}
@@ -187,13 +202,9 @@ export default function Players({ currentUser }) {
               {canEdit(selectedPlayer) && (
                 <button
                   onClick={() => setEditMode(!editMode)}
-                  className={`min-h-[44px] px-4 py-2 rounded-lg text-base ${
-                    editMode
-                      ? 'bg-gray-200 text-gray-700'
-                      : 'bg-blue-500 text-white hover:bg-blue-600'
-                  }`}
+                  className="min-h-[44px] shrink-0 whitespace-nowrap px-2 text-base text-blue-700"
                 >
-                  {editMode ? 'Cancel' : 'Edit Profile'}
+                  {editMode ? 'Cancel' : 'Edit profile'}
                 </button>
               )}
             </div>
@@ -299,9 +310,9 @@ export default function Players({ currentUser }) {
                   <button
                     onClick={saveProfile}
                     disabled={saving || !formData.display_name}
-                    className="min-h-[44px] px-6 py-2 bg-green-500 text-white rounded-lg text-base hover:bg-green-600 disabled:bg-gray-300 disabled:opacity-50"
+                    className="min-h-[44px] px-6 py-2 bg-emerald-800 text-white rounded-lg text-base disabled:opacity-50"
                   >
-                    {saving ? 'Saving...' : 'Save Changes'}
+                    {saving ? 'Saving…' : 'Save profile'}
                   </button>
                   <button
                     onClick={() => {

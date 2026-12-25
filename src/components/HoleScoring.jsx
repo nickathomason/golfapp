@@ -297,7 +297,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
             <button type="button" className="flex-1 min-h-[44px] border rounded-lg bg-white px-3 py-2 text-base" onClick={() => goToHole(holesMissing[0])}>
               Go to hole {holesMissing[0]}
             </button>
-            <button type="button" className="flex-1 min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base disabled:opacity-50" disabled={finishing} onClick={finishRound}>
+            <button type="button" className="flex-1 min-h-[44px] bg-emerald-800 text-white rounded-lg px-3 py-2 text-base disabled:opacity-50" disabled={finishing} onClick={finishRound}>
               {finishing ? 'Finishing…' : 'Finish anyway'}
             </button>
           </div>
