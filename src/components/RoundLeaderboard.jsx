@@ -1,33 +1,10 @@
-import { playerInitials } from '../leaderboard'
-
-function Avatar({ player, tone }) {
-  const hud = tone === 'hud'
-  if (player.photoUrl) {
-    return (
-      <img
-        src={player.photoUrl}
-        alt=""
-        className="h-9 w-9 rounded-full object-cover"
-      />
-    )
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold ${
-        hud ? 'bg-white/15 text-white' : 'bg-emerald-100 text-emerald-900'
-      }`}
-    >
-      {playerInitials(player.name)}
-    </span>
-  )
-}
+import PlayerAvatar from './PlayerAvatar'
 
 function LeaderCard({ row, tone }) {
   const hud = tone === 'hud'
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
-      <Avatar player={row.player} tone={tone} />
+      <PlayerAvatar name={row.player.name} photoUrl={row.player.photoUrl} size="sm" tone={tone} />
       <p className={`max-w-full truncate text-xs font-semibold ${hud ? 'text-white' : 'text-gray-800'}`}>
         {row.player.name}
       </p>

@@ -1,3 +1,4 @@
+import PlayerAvatar from './PlayerAvatar'
 import Stepper from './Stepper'
 import { yardsForTee } from '../heritage'
 import { DRIVE_RESULTS } from '../roundDefaults'
@@ -59,21 +60,24 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
   return (
     <li className={cardClass}>
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className={`font-semibold leading-tight ${hud ? 'text-base uppercase tracking-wide' : 'text-lg'}`}>
-            {player.name}
-            {strokesHere > 0 && (
-              <span className={strokeClass} role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
-                {'●'.repeat(strokesHere)}
-              </span>
-            )}
-          </p>
-          {details && <p className={mutedClass}>{details}</p>}
-          <p className={mutedClass}>
-            {progress.holes === 0
-              ? 'No holes scored yet'
-              : `${progress.strokes} thru ${progress.holes} (${formatToPar(progress.toPar)})`}
-          </p>
+        <div className="flex min-w-0 items-start gap-2">
+          <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size="md" tone={tone} />
+          <div className="min-w-0">
+            <p className={`font-semibold leading-tight ${hud ? 'text-base uppercase tracking-wide' : 'text-lg'}`}>
+              {player.name}
+              {strokesHere > 0 && (
+                <span className={strokeClass} role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
+                  {'●'.repeat(strokesHere)}
+                </span>
+              )}
+            </p>
+            {details && <p className={mutedClass}>{details}</p>}
+            <p className={mutedClass}>
+              {progress.holes === 0
+                ? 'No holes scored yet'
+                : `${progress.strokes} thru ${progress.holes} (${formatToPar(progress.toPar)})`}
+            </p>
+          </div>
         </div>
         <div className="flex flex-col items-center shrink-0">
           {canEdit ? (
