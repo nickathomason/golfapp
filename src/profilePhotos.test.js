@@ -3,7 +3,13 @@ import { profilePhotoUrl } from './profilePhotos'
 
 describe('profilePhotoUrl', () => {
   it('uses a saved profile photo when one is set', () => {
-    expect(profilePhotoUrl('Carl Valentino', 'https://example.com/carl.jpg')).toBe('https://example.com/carl.jpg')
+    expect(profilePhotoUrl('Dave Guest', 'https://example.com/dave.jpg')).toBe('https://example.com/dave.jpg')
+    expect(profilePhotoUrl('Carl Valentino', 'data:image/jpeg;base64,abc')).toBe('data:image/jpeg;base64,abc')
+  })
+
+  it('keeps the included photo when a known player has an older saved picture', () => {
+    expect(profilePhotoUrl('Jeff Peterson', 'https://example.com/old-jeff.jpg')).toBe('/players/jeff-peterson.jpg')
+    expect(profilePhotoUrl('Carl Valentino', 'https://example.com/carl.jpg')).toBe('/players/carl-valentino.jpg')
   })
 
   it('falls back to bundled photos for the regular foursome', () => {
