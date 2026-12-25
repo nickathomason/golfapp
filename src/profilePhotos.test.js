@@ -6,14 +6,15 @@ describe('profilePhotoUrl', () => {
     expect(profilePhotoUrl('Carl Valentino', 'https://example.com/carl.jpg')).toBe('https://example.com/carl.jpg')
   })
 
-  it('falls back to bundled photos for Carl Valentino, Bob Gansel, and Ron Ferriero', () => {
+  it('falls back to bundled photos for the regular foursome', () => {
     expect(profilePhotoUrl('  Carl Valentino  ', '')).toBe('/players/carl-valentino.jpg')
     expect(profilePhotoUrl('carl valentino', null)).toBe('/players/carl-valentino.jpg')
     expect(profilePhotoUrl('Bob Gansel', '')).toBe('/players/bob-gansel.jpg')
     expect(profilePhotoUrl('Ron Ferriero', '')).toBe('/players/ron-ferriero.jpg')
+    expect(profilePhotoUrl('Nick Thomason', '')).toBe('/players/nick-thomason.jpg')
   })
 
   it('returns nothing when a player has no photo', () => {
-    expect(profilePhotoUrl('Nick Thomason', '')).toBe('')
+    expect(profilePhotoUrl('Dave Guest', '')).toBe('')
   })
 })

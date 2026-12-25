@@ -3,7 +3,8 @@ import { normalizeName } from './roundDefaults'
 const BUNDLED_PHOTOS = {
   'carl valentino': '/players/carl-valentino.jpg',
   'bob gansel': '/players/bob-gansel.jpg',
-  'ron ferriero': '/players/ron-ferriero.jpg'
+  'ron ferriero': '/players/ron-ferriero.jpg',
+  'nick thomason': '/players/nick-thomason.jpg'
 }
 
 export function profilePhotoUrl(name, storedUrl) {
