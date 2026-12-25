@@ -6,6 +6,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 - **Authentication**: Email and password login, with password reset
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
+- **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add/remove players from rounds
 - **Results Tracking**: Track winners across multiple categories (front, back, overall, net, teams, greenies)
@@ -86,6 +87,7 @@ Put the API URL and the anon (or publishable) key that `supabase start` prints i
 - `npm run build` - Build for production (includes automatic cleanup)
 - `npm run preview` - Preview production build locally
 - `npm run clean` - Clean build artifacts and cache
+- `npm test` - Run the unit tests
 
 ## Deployment
 
