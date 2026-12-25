@@ -95,8 +95,6 @@ export default function RoundsHome({ rounds, me, onOpen, onStart }) {
           </ul>
         </div>
       )}
-
-      {me && <p className="text-sm text-gray-600 text-center">Signed in as {me.display_name}</p>}
     </div>
   )
 }
