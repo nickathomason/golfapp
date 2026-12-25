@@ -44,8 +44,14 @@ self.addEventListener('fetch', event => {
         .catch(() => undefined)
         .then(async response => response || (await caches.match(PAGE)) || fromNetwork)
     )
-  } else if (url.pathname.startsWith('/assets/')) {
+  } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/courses/heritage/')) {
     // File names change with their content, so a saved copy is always right
-    event.respondWith(caches.match(request).then(saved => saved || fetch(request)))
+    event.respondWith(caches.match(request).then(saved => saved || fetch(request).then(response => {
+      if (response.ok && url.pathname.startsWith('/courses/heritage/')) {
+        const copy = response.clone()
+        caches.open(CACHE).then(cache => cache.put(request, copy))
+      }
+      return response
+    })))
   }
 })

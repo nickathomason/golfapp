@@ -12,11 +12,14 @@ const TABS = [
 
 // Sits at the bottom of the screen, within reach of a thumb, and clear of the
 // phone's home indicator.
-export default function TabBar({ current, onChange }) {
+export default function TabBar({ current, onChange, tone = 'light' }) {
+  const hud = tone === 'hud'
   return (
     <nav
       aria-label="Sections"
-      className="fixed bottom-0 inset-x-0 z-10 border-t bg-white pb-[env(safe-area-inset-bottom)]"
+      className={`fixed bottom-0 inset-x-0 z-30 pb-[env(safe-area-inset-bottom)] ${
+        hud ? 'border-t border-white/10 bg-emerald-950/80 text-white backdrop-blur-xl' : 'border-t bg-white'
+      }`}
     >
       <ul className="mx-auto flex max-w-2xl">
         {TABS.map((tab) => {
@@ -28,7 +31,9 @@ export default function TabBar({ current, onChange }) {
                 aria-current={selected ? 'page' : undefined}
                 onClick={() => onChange(tab.view)}
                 className={`w-full min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs ${
-                  selected ? 'text-emerald-800 font-semibold' : 'text-gray-600'
+                  hud
+                    ? selected ? 'text-lime-300 font-semibold' : 'text-white/70'
+                    : selected ? 'text-emerald-800 font-semibold' : 'text-gray-600'
                 }`}
               >
                 <svg

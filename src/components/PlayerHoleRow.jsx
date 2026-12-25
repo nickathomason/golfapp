@@ -19,31 +19,57 @@ function statsSummary(row) {
   return parts.join(' · ')
 }
 
-export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, canEdit, statsOpen, onToggleStats, onChange, onClear }) {
+export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, canEdit, statsOpen, onToggleStats, onChange, onClear, tone = 'light' }) {
+  const hud = tone === 'hud'
   const yards = yardsForTee(hole, player.tee)
   const summary = statsSummary(row)
   const details = [player.tee, yards ? `${yards} yds` : null].filter(Boolean).join(' · ')
   const statsId = `stats-${player.player_id}`
+  const namedScore = scoreName(row.strokes, hole.par)
 
   const setFirstPutt = (text) => {
     const digits = text.replace(/\D/g, '')
     onChange({ first_putt_feet: digits === '' ? null : Math.min(MAX_FIRST_PUTT_FEET, Number(digits)) })
   }
 
+  const cardClass = hud
+    ? 'hole-hud-glass rounded-3xl p-3 text-white'
+    : 'rounded-2xl border bg-white p-3'
+  const mutedClass = hud ? 'text-sm text-white/70' : 'text-sm text-gray-600'
+  const strokeClass = hud ? 'ml-1 text-lime-300' : 'ml-1 text-emerald-700'
+  const statsToggleClass = hud
+    ? 'mt-1 min-h-[44px] w-full text-left text-sm text-lime-200'
+    : 'mt-1 min-h-[44px] w-full text-left text-sm text-blue-700'
+  const statsPanelClass = hud ? 'space-y-3 border-t border-white/15 pt-3' : 'space-y-3 border-t pt-3'
+  const inputClass = hud
+    ? 'border border-white/20 bg-white/10 text-white rounded-lg px-3 py-2 min-h-[44px] text-base'
+    : 'border rounded-lg px-3 py-2 min-h-[44px] text-base'
+  const driveIdleClass = hud
+    ? 'min-h-[44px] rounded-lg border border-white/20 bg-white/10 px-2 py-2 text-base text-white'
+    : 'min-h-[44px] rounded-lg border px-2 py-2 text-base bg-white'
+  const driveSelectedClass = hud
+    ? 'min-h-[44px] rounded-lg border border-lime-400 bg-lime-400 px-2 py-2 text-base text-emerald-950'
+    : 'min-h-[44px] rounded-lg border px-2 py-2 text-base bg-emerald-800 text-white border-emerald-800'
+  const scoreBadgeClass = hud
+    ? `inline-flex min-h-[22px] items-center rounded-full px-2 text-xs font-semibold uppercase tracking-wide ${
+        namedScore === 'Par' ? 'bg-lime-400 text-emerald-950' : namedScore ? 'bg-white/15 text-white' : 'text-transparent'
+      }`
+    : 'h-5 text-sm text-gray-600'
+
   return (
-    <li className="rounded-2xl border bg-white p-3">
+    <li className={cardClass}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-lg leading-tight">
+          <p className={`font-semibold leading-tight ${hud ? 'text-base uppercase tracking-wide' : 'text-lg'}`}>
             {player.name}
             {strokesHere > 0 && (
-              <span className="ml-1 text-emerald-700" role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
+              <span className={strokeClass} role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
                 {'●'.repeat(strokesHere)}
               </span>
             )}
           </p>
-          {details && <p className="text-sm text-gray-600">{details}</p>}
-          <p className="text-sm text-gray-600">
+          {details && <p className={mutedClass}>{details}</p>}
+          <p className={mutedClass}>
             {progress.holes === 0
               ? 'No holes scored yet'
               : `${progress.strokes} thru ${progress.holes} (${formatToPar(progress.toPar)})`}
@@ -54,19 +80,21 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
             <Stepper
               label={`${player.name} score`}
               value={row.strokes}
+              size={hud ? 'hud' : 'large'}
+              tone={tone}
               onStep={(delta) => onChange({ strokes: stepStrokes(row.strokes, hole.par, delta) })}
             />
           ) : (
-            <p className="w-12 text-center text-3xl font-bold tabular-nums">{row.strokes ?? '–'}</p>
+            <p className={`w-12 text-center text-3xl font-bold tabular-nums ${hud ? 'text-white' : ''}`}>{row.strokes ?? '–'}</p>
           )}
-          <p className="h-5 text-sm text-gray-600">{scoreName(row.strokes, hole.par)}</p>
+          <p className={scoreBadgeClass}>{namedScore || (hud ? 'Score' : '')}</p>
         </div>
       </div>
 
       {canEdit ? (
         <button
           type="button"
-          className="mt-1 min-h-[44px] w-full text-left text-sm text-blue-700"
+          className={statsToggleClass}
           aria-expanded={statsOpen}
           aria-controls={statsId}
           onClick={onToggleStats}
@@ -74,15 +102,16 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           {statsOpen ? 'Hide putts, tee shot and note' : summary || 'Add putts, tee shot or a note'}
         </button>
       ) : (
-        summary && <p className="mt-2 text-sm text-gray-600">{summary}</p>
+        summary && <p className={`mt-2 ${mutedClass}`}>{summary}</p>
       )}
 
       {canEdit && statsOpen && (
-        <div id={statsId} className="space-y-3 border-t pt-3">
+        <div id={statsId} className={statsPanelClass}>
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Putts</span>
             <Stepper
               size="small"
+              tone={tone}
               label={`${player.name} putts`}
               value={row.putts}
               onStep={(delta) => onChange({ putts: stepCount(row.putts, delta, PUTT_LIMITS) })}
@@ -100,7 +129,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
                     type="button"
                     aria-pressed={selected}
                     onClick={() => onChange({ drive_result: selected ? null : result })}
-                    className={`min-h-[44px] rounded-lg border px-2 py-2 text-base ${selected ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white'}`}
+                    className={selected ? driveSelectedClass : driveIdleClass}
                   >
                     {result}
                   </button>
@@ -112,7 +141,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           <label className="flex items-center justify-between gap-3 text-sm font-medium">
             First putt (feet)
             <input
-              className="w-24 border rounded-lg px-3 py-2 min-h-[44px] text-base text-center"
+              className={`w-24 text-center ${inputClass}`}
               inputMode="numeric"
               autoComplete="off"
               value={row.first_putt_feet ?? ''}
@@ -123,7 +152,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           <label className="block text-sm font-medium">
             Note
             <input
-              className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
+              className={`mt-1 w-full ${inputClass}`}
               autoComplete="off"
               value={row.note}
               onChange={(event) => onChange({ note: event.target.value })}
@@ -131,9 +160,9 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           </label>
 
           {row.strokes == null ? (
-            <p className="text-sm text-gray-600">These are saved once the score is entered.</p>
+            <p className={mutedClass}>These are saved once the score is entered.</p>
           ) : (
-            <button type="button" className="min-h-[44px] text-sm text-red-700" onClick={onClear}>
+            <button type="button" className={`min-h-[44px] text-sm ${hud ? 'text-red-300' : 'text-red-700'}`} onClick={onClear}>
               Clear this hole for {player.name}
             </button>
           )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
 import Summary from './components/Summary'
@@ -430,6 +430,7 @@ function Rounds({ online, onSignOut }) {
   const [scoresVersion, setScoresVersion] = useState(0)
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
   const [settingUp, setSettingUp] = useState(false)
+  const [hudFailed, setHudFailed] = useState(false)
 
   // Runs again when the connection comes back, in case the first load failed offline
   useEffect(()=>{
@@ -470,8 +471,22 @@ function Rounds({ online, onSignOut }) {
 
   const openRound = (round) => {
     setShowAdmin(false)
+    setHudFailed(false)
     setSelected(round)
   }
+
+  const handleHudChange = useCallback((active) => {
+    if (!active) setHudFailed(true)
+  }, [])
+
+  useEffect(() => {
+    setHudFailed(false)
+  }, [selected?.id, selected?.phase, showAdmin, currentView])
+
+  const heritageScoring = Boolean(
+    selected && selected.phase === 'scoring' && !showAdmin && isHeritageCourse(selected.course)
+  )
+  const hudScoring = heritageScoring && !hudFailed && currentView === 'rounds'
 
   const setPhase = (phase) => {
     setSelected((prev) => ({ ...prev, phase }))
@@ -505,6 +520,17 @@ function Rounds({ online, onSignOut }) {
             </div>
           ) : !selected ? (
             <RoundsHome rounds={rounds} me={me} onOpen={openRound} onStart={() => setSettingUp(true)} />
+          ) : hudScoring ? (
+            <HoleScoring
+              key={selected.id}
+              round={selected}
+              me={me}
+              canManage={canManage}
+              onPhaseChange={setPhase}
+              onBack={() => setSelected(null)}
+              onEdit={() => setShowAdmin(true)}
+              onHudChange={handleHudChange}
+            />
           ) : (
             <div className="p-3 sm:p-4 bg-white rounded-2xl shadow space-y-3">
               <div className="flex items-center gap-2">
@@ -543,6 +569,7 @@ function Rounds({ online, onSignOut }) {
                   me={me}
                   canManage={canManage}
                   onPhaseChange={setPhase}
+                  allowHud={false}
                 />
               ) : selected.phase === 'confirm' ? (
                 <ScoreConfirm
@@ -612,7 +639,7 @@ function Rounds({ online, onSignOut }) {
         </p>
       )}
 
-      <TabBar current={currentView} onChange={setCurrentView} />
+      <TabBar current={currentView} onChange={setCurrentView} tone={hudScoring ? 'hud' : 'light'} />
     </div>
   )
 }
