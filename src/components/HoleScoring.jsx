@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { greenieCategoryByHole, holeResult, strokesGiven, strokesOnHole } from '../bets'
 import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
 import { loadHeritageHoles } from '../loadHeritageHoles'
 import { firstOpenHole } from '../rounds'
 import { playerProgress, scoreKey } from '../scoring'
+import { useGreenies } from '../useGreenies'
 import { useRoundScores } from '../useRoundScores'
 import PlayerHoleRow from './PlayerHoleRow'
 
@@ -29,6 +31,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
   const [confirmingFinish, setConfirmingFinish] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const scores = useRoundScores(round.id)
+  const greenies = useGreenies(round.id)
   const topRef = useRef(null)
   const holeButtons = useRef({})
 
@@ -79,6 +82,11 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
   }, [holeNumber])
 
   const hole = holes.find((row) => row.hole === holeNumber) || holes[0]
+  const strokes = useMemo(() => strokesGiven(players), [players])
+  const strokesHere = (player) => strokesOnHole(strokes[player.player_id], hole.strokeIndex)
+  const result = holeResult(players, scores.rows, hole, strokes)
+  const greenieCategory = greenieCategoryByHole(holes)[hole.hole]
+  const greenieWinner = greenieCategory ? greenies.winners[greenieCategory] : null
 
   const holesDone = useMemo(() => {
     const done = new Set()
@@ -202,6 +210,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
             key={player.player_id}
             player={player}
             hole={hole}
+            strokesHere={strokesHere(player)}
             row={scores.rows[scoreKey(player.player_id, holeNumber)] || NO_SCORE}
             progress={playerProgress(scores.rows, player.player_id, holes)}
             canEdit={Boolean(me && (canManage || player.player_id === me.id))}
@@ -212,6 +221,45 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
           />
         ))}
       </ul>
+
+      {(players.some((player) => strokesHere(player) > 0) || result.decided) && (
+        <p className="text-sm text-gray-700">
+          {players.some((player) => strokesHere(player) > 0) && (
+            <><span className="text-emerald-700" aria-hidden="true">●</span> gets a stroke on this hole. </>
+          )}
+          {result.decided && (result.winner
+            ? `${players.find((player) => player.player_id === result.winner).name} wins the hole with a net ${result.net}.`
+            : `Hole tied at net ${result.net}.`)}
+        </p>
+      )}
+
+      {greenieCategory && greenies.active.includes(greenieCategory) && (canManage ? (
+        <fieldset className="rounded-2xl border bg-white p-3">
+          <legend className="px-1 text-sm font-medium">Greenie</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {players.map((player) => {
+              const selected = greenieWinner === player.player_id
+              return (
+                <button
+                  key={player.player_id}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={`${player.name} wins the greenie`}
+                  onClick={() => greenies.choose(greenieCategory, selected ? null : player.player_id)}
+                  className={`min-h-[44px] rounded-lg border px-2 py-2 text-base ${selected ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white'}`}
+                >
+                  {player.name}
+                </button>
+              )
+            })}
+          </div>
+          {greenies.error && <p className="mt-2 text-sm text-red-700" role="alert">{greenies.error}</p>}
+        </fieldset>
+      ) : greenieWinner && (
+        <p className="text-sm text-gray-700">
+          Greenie: {players.find((player) => player.player_id === greenieWinner)?.name}
+        </p>
+      ))}
 
       {!canManage && (
         <p className="text-sm text-gray-600">You can enter your own score. The round manager can enter anyone’s.</p>

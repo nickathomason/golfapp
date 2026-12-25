@@ -8,24 +8,10 @@ import RoundSetup from './components/RoundSetup'
 import HoleScoring from './components/HoleScoring'
 import ScoreConfirm from './components/ScoreConfirm'
 import RoundsHome from './components/RoundsHome'
+import SettleUp from './components/SettleUp'
+import { CATEGORY_ORDER, getCategoryLabel } from './categories'
 import { isHeritageCourse } from './heritage'
 import { findActiveRound, formatRoundDate } from './rounds'
-
-// Helper function to get friendly category names
-const getCategoryLabel = (category) => {
-  const labels = {
-    'front': 'Front 9',
-    'back': 'Back 9',
-    'overall': 'Overall',
-    'net_overall': 'Net Score',
-    'teams': 'Teams',
-    'greenie_1': 'Greenie 1',
-    'greenie_2': 'Greenie 2',
-    'greenie_3': 'Greenie 3',
-    'greenie_4': 'Greenie 4'
-  }
-  return labels[category] || category
-}
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -335,7 +321,7 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
     <div className="space-y-2">
       {canManage && <div className="flex flex-wrap gap-2 items-center">
         <select className="border rounded-lg px-3 py-2 min-h-[44px] text-base flex-1 min-w-0" value={category} onChange={e=>setCategory(e.target.value)}>
-          {['front','back','overall','net_overall','teams','greenie_1','greenie_2','greenie_3','greenie_4'].map(c=> (
+          {CATEGORY_ORDER.map(c=> (
             <option key={c} value={c}>{getCategoryLabel(c)}</option>
           ))}
         </select>
@@ -431,6 +417,7 @@ function Rounds({ online }) {
   const [me, setMe] = useState(null)
   const [showAdmin, setShowAdmin] = useState(false)
   const [ledgerRefresh, setLedgerRefresh] = useState(0)
+  const [scoresVersion, setScoresVersion] = useState(0)
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
   const [settingUp, setSettingUp] = useState(false)
 
@@ -591,18 +578,30 @@ function Rounds({ online }) {
                 />
               ) : selected.phase === 'settle' || selected.phase === 'closed' ? (
                 <>
-                  {isHeritageCourse(selected.course) && (
-                    <HeritageScorecard key={selected.id} round={selected} me={me} canManage={canManage} />
-                  )}
-                  <ResultsEditor
+                  {selected.phase === 'closed' && <Ledger round={selected} refreshKey={ledgerRefresh} />}
+                  <SettleUp
+                    key={selected.id}
                     round={selected}
-                    canManage={canManage && selected.phase !== 'closed'}
-                    onRoundClosed={() => {
+                    canManage={canManage}
+                    scoresVersion={scoresVersion}
+                    onClosed={() => {
                       setLedgerRefresh(prev => prev + 1)
                       setPhase('closed')
                     }}
+                    onReopened={() => setPhase('settle')}
                   />
-                  <Ledger round={selected} refreshKey={ledgerRefresh} />
+                  {isHeritageCourse(selected.course) && (
+                    <details className="rounded-2xl border p-3">
+                      <summary className="min-h-[44px] flex items-center cursor-pointer text-base font-semibold">Scorecard</summary>
+                      <HeritageScorecard
+                        key={selected.id}
+                        round={selected}
+                        me={me}
+                        canManage={canManage && selected.phase !== 'closed'}
+                        onScoresChanged={() => setScoresVersion(prev => prev + 1)}
+                      />
+                    </details>
+                  )}
                 </>
               ) : (
                 <>

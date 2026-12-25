@@ -26,12 +26,14 @@ A round should take as few taps as possible on a phone, from opening the app to 
 The app proposes each winner; the round's creator can change any of them before closing.
 
 - **Strokes.** The lowest Round HCP in the group gets no strokes. Everyone else gets the difference, one stroke on each hole whose handicap number is at or below that difference. Example: Ron 11 and Nick 15, so Nick gets a stroke on handicap holes 1 to 4.
-- **Front 9, Back 9, Overall.** Holes won. A hole is won by the player with the lowest net score on it. Front counts holes 1 to 9, Back counts 10 to 18, Overall is the two added together. The most holes won takes the bet.
+- **Front 9, Back 9, Overall.** Holes won. A hole is won by the player with the lowest net score on it; when the lowest score is shared, nobody wins that hole. Front counts holes 1 to 9, Back counts 10 to 18, Overall is the two added together. The most holes won takes the bet.
 - **Net Score.** Lowest 18-hole gross minus Round HCP.
 - **Teams.** Both partners' net totals added together. The lower team wins, and both partners are winners.
-- **Greenies.** Chosen by hand on each par 3 (holes 3, 5, 11 and 16 at Heritage), in that order: Greenie 1 to 4.
+- **Greenies.** The round's creator picks the winner on the hole screen of each par 3 (holes 3, 5, 11 and 16 at Heritage), in that order: Greenie 1 to 4. They can also be picked at settle-up.
 - **Ties.** Everyone tied is a winner and they split the pot.
-- A wrong winner can be removed. Closing shows what each player wins or owes and asks for confirmation.
+- A wrong winner can be removed. The screen shows what each player wins or owes, and closing asks for confirmation.
+- Winners are saved when the round is closed. A closed round can be reopened by its creator to change them.
+- The hole screen marks who gets a stroke on the hole and says who won it once everyone has a score.
 
 ## 4. One-screen setup
 
