@@ -14,9 +14,16 @@ describe('profilePhotoUrl', () => {
     expect(profilePhotoUrl('Nick Thomason', '')).toBe('/players/nick-thomason.jpg')
     expect(profilePhotoUrl('Jeff Peterson', '')).toBe('/players/jeff-peterson.jpg')
     expect(profilePhotoUrl('Jeff', '')).toBe('/players/jeff-peterson.jpg')
+    expect(profilePhotoUrl('Carl', '')).toBe('/players/carl-valentino.jpg')
+    expect(profilePhotoUrl('Bob', '')).toBe('/players/bob-gansel.jpg')
+    expect(profilePhotoUrl('Ron', '')).toBe('/players/ron-ferriero.jpg')
+    expect(profilePhotoUrl('Nick', '')).toBe('/players/nick-thomason.jpg')
+    expect(profilePhotoUrl('Jeffrey Peterson', '')).toBe('/players/jeff-peterson.jpg')
+    expect(profilePhotoUrl('Jeff  Peterson', '')).toBe('/players/jeff-peterson.jpg')
   })
 
   it('returns nothing when a player has no photo', () => {
     expect(profilePhotoUrl('Dave Guest', '')).toBe('')
+    expect(profilePhotoUrl('Carl Smith', '')).toBe('')
   })
 })
