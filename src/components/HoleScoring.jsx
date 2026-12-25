@@ -1,142 +1,112 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { HERITAGE_HOLES, isHeritageCourse, yardsForTee } from '../heritage'
+import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
 import { loadHeritageHoles } from '../loadHeritageHoles'
-import { DRIVE_RESULTS } from '../roundDefaults'
+import { playerProgress, scoreKey } from '../scoring'
+import { useRoundScores } from '../useRoundScores'
+import PlayerHoleRow from './PlayerHoleRow'
 
-function emptyDraft() {
-  return { strokes: '', putts: '', drive_result: '', first_putt_feet: '', note: '' }
-}
+const STATS_OPEN_KEY = 'golf.statsOpen'
+const NO_SCORE = { strokes: null, putts: null, drive_result: null, first_putt_feet: null, note: '' }
 
-function draftFromRow(row) {
-  if (!row) return emptyDraft()
-  return {
-    strokes: row.strokes == null ? '' : String(row.strokes),
-    putts: row.putts == null ? '' : String(row.putts),
-    drive_result: row.drive_result || '',
-    first_putt_feet: row.first_putt_feet == null ? '' : String(row.first_putt_feet),
-    note: row.note || ''
+// Whoever tracks putts and tee shots wants that panel open on every hole, so remember it.
+function readStatsOpen() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATS_OPEN_KEY))
+    return Array.isArray(saved) ? saved : []
+  } catch {
+    return []
   }
 }
 
 export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
-  const [scores, setScores] = useState([])
   const [holeNumber, setHoleNumber] = useState(1)
-  const [activePlayerId, setActivePlayerId] = useState(me?.id || '')
-  const [draft, setDraft] = useState(emptyDraft())
   const [message, setMessage] = useState(null)
-  const [saving, setSaving] = useState(false)
-
-  const load = async () => {
-    const [{ data: playerRows, error: playerError }, { data: scoreRows, error: scoreError }] = await Promise.all([
-      supabase
-        .from('round_players')
-        .select('player_id, team, tee_set, playing_handicap, ghin_index, profiles(display_name)')
-        .eq('round_id', round.id),
-      supabase
-        .from('scores')
-        .select('player_id, hole, strokes, putts, drive_result, first_putt_feet, note')
-        .eq('round_id', round.id)
-    ])
-    if (playerError || scoreError) {
-      setMessage(playerError?.message || scoreError?.message)
-      return
-    }
-    const nextPlayers = (playerRows || [])
-      .map((row) => ({
-        player_id: row.player_id,
-        name: row.profiles?.display_name || 'Player',
-        team: row.team,
-        tee: row.tee_set || round.tee_set,
-        playingHandicap: row.playing_handicap,
-        ghinIndex: row.ghin_index
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name))
-    setPlayers(nextPlayers)
-    setScores(scoreRows || [])
-    if (isHeritageCourse(round.course)) setHoles(await loadHeritageHoles())
-    const preferred = nextPlayers.find((player) => player.player_id === me?.id) || nextPlayers[0]
-    setActivePlayerId((current) => current || preferred?.player_id || '')
-  }
+  const [statsOpen, setStatsOpen] = useState(readStatsOpen)
+  const [confirmingFinish, setConfirmingFinish] = useState(false)
+  const [finishing, setFinishing] = useState(false)
+  const scores = useRoundScores(round.id)
+  const topRef = useRef(null)
+  const holeButtons = useRef({})
 
   useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      const [{ data, error }, liveHoles] = await Promise.all([
+        supabase
+          .from('round_players')
+          .select('player_id, team, tee_set, playing_handicap, profiles(display_name)')
+          .eq('round_id', round.id),
+        isHeritageCourse(round.course) ? loadHeritageHoles() : HERITAGE_HOLES
+      ])
+      if (cancelled) return
+      if (error) {
+        setMessage(error.message)
+        return
+      }
+      setPlayers((data || [])
+        .map((row) => ({
+          player_id: row.player_id,
+          name: row.profiles?.display_name || 'Player',
+          team: row.team,
+          tee: row.tee_set || round.tee_set,
+          playingHandicap: row.playing_handicap
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)))
+      setHoles(liveHoles)
+    }
     load()
-  }, [round.id])
-
-  const activePlayer = players.find((player) => player.player_id === activePlayerId) || players[0]
-  const hole = holes.find((row) => row.hole === holeNumber) || holes[0]
-  const canEdit = Boolean(activePlayer && me && (canManage || activePlayer.player_id === me.id))
+    return () => {
+      cancelled = true
+    }
+  }, [round.id, round.course, round.tee_set])
 
   useEffect(() => {
-    if (!activePlayer) return
-    const row = scores.find((score) => score.player_id === activePlayer.player_id && score.hole === holeNumber)
-    setDraft(draftFromRow(row))
-  }, [activePlayer?.player_id, holeNumber, scores])
+    holeButtons.current[holeNumber]?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [holeNumber])
 
-  const yards = yardsForTee(hole, activePlayer?.tee)
-  const scoredCount = useMemo(() => {
-    return players.filter((player) => scores.some((score) => score.player_id === player.player_id && score.hole === holeNumber && score.strokes)).length
-  }, [players, scores, holeNumber])
+  const hole = holes.find((row) => row.hole === holeNumber) || holes[0]
 
-  const saveHole = async () => {
-    if (!activePlayer || !canEdit) return false
-    const strokes = draft.strokes === '' ? null : Number(draft.strokes)
-    if (!Number.isInteger(strokes) || strokes < 1 || strokes > 20) {
-      setMessage('Enter a score from 1 to 20.')
-      return false
+  const holesDone = useMemo(() => {
+    const done = new Set()
+    for (const row of holes) {
+      if (players.length && players.every((player) => scores.rows[scoreKey(player.player_id, row.hole)]?.strokes != null)) {
+        done.add(row.hole)
+      }
     }
-    const putts = draft.putts === '' ? null : Number(draft.putts)
-    const firstPutt = draft.first_putt_feet === '' ? null : Number(draft.first_putt_feet)
-    if (putts != null && (!Number.isInteger(putts) || putts < 0 || putts > 10)) {
-      setMessage('Putts must be a whole number from 0 to 10.')
-      return false
-    }
-    if (firstPutt != null && (!Number.isInteger(firstPutt) || firstPutt < 0 || firstPutt > 150)) {
-      setMessage('First putt distance must be a whole number of feet.')
-      return false
-    }
+    return done
+  }, [holes, players, scores.rows])
 
-    setSaving(true)
+  const holesMissing = holes.filter((row) => !holesDone.has(row.hole)).map((row) => row.hole)
+
+  const goToHole = (nextHole) => {
+    scores.flush()
+    setConfirmingFinish(false)
     setMessage(null)
-    const { error } = await supabase.from('scores').upsert({
-      round_id: round.id,
-      player_id: activePlayer.player_id,
-      hole: holeNumber,
-      strokes,
-      putts,
-      drive_result: draft.drive_result || null,
-      first_putt_feet: firstPutt,
-      note: draft.note.trim() || null
-    }, { onConflict: 'round_id,player_id,hole' })
-    setSaving(false)
-    if (error) {
-      setMessage(error.message)
-      return false
-    }
-    await load()
-    return true
-  }
-
-  const goToHole = async (nextHole) => {
-    if (canEdit && draft.strokes !== '') {
-      const saved = await saveHole()
-      if (!saved) return
-    }
     setHoleNumber(nextHole)
+    topRef.current?.scrollIntoView({ block: 'start' })
   }
 
-  const finishScoring = async () => {
-    if (canEdit && draft.strokes !== '') {
-      const saved = await saveHole()
-      if (!saved) return
-    }
-    if (!canManage) {
-      setMessage('The round manager moves the group to score confirmation.')
-      return
-    }
+  const toggleStats = (playerId) => {
+    setStatsOpen((current) => {
+      const next = current.includes(playerId) ? current.filter((id) => id !== playerId) : [...current, playerId]
+      try {
+        localStorage.setItem(STATS_OPEN_KEY, JSON.stringify(next))
+      } catch {
+        // Private browsing can refuse storage. The panel still opens for this visit.
+      }
+      return next
+    })
+  }
+
+  const finishRound = async () => {
+    setFinishing(true)
+    setMessage(null)
+    await scores.flush()
     const { error } = await supabase.from('rounds').update({ phase: 'confirm' }).eq('id', round.id)
+    setFinishing(false)
     if (error) {
       setMessage(error.message)
       return
@@ -144,98 +114,123 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
     onPhaseChange('confirm')
   }
 
-  if (!players.length) {
-    return <p className="text-sm text-gray-600">Loading hole scoring…</p>
+  const askToFinish = () => {
+    if (holesMissing.length === 0) finishRound()
+    else setConfirmingFinish(true)
   }
 
+  if (scores.loadError) {
+    return <p className="text-sm text-red-700" role="alert">{scores.loadError}</p>
+  }
+  if (!players.length || !scores.loaded) {
+    return message
+      ? <p className="text-sm text-red-700" role="alert">{message}</p>
+      : <p className="text-sm text-gray-600">Loading hole scoring…</p>
+  }
+
+  const arrowClass = 'min-h-[44px] min-w-[44px] rounded-lg text-3xl leading-none disabled:opacity-30'
+
   return (
-    <section className="space-y-4">
-      <div className="rounded-2xl bg-emerald-900 text-white p-4">
+    <section className="space-y-3 scroll-mt-2" ref={topRef} aria-label={`Hole ${holeNumber} scoring`}>
+      <div className="rounded-2xl bg-emerald-900 text-white p-3">
         <div className="flex items-center justify-between gap-2">
-          <button type="button" className="min-h-[44px] min-w-[44px] text-2xl" disabled={holeNumber === 1} onClick={() => goToHole(holeNumber - 1)} aria-label="Previous hole">‹</button>
+          <button type="button" className={arrowClass} disabled={holeNumber === 1} onClick={() => goToHole(holeNumber - 1)} aria-label="Previous hole">‹</button>
           <div className="text-center">
-            <p className="text-2xl font-bold">Hole {holeNumber}</p>
-            <p className="text-sm">Par {hole?.par} · {yards ? `${yards} yds` : 'Yards —'} · Hdcp {hole?.strokeIndex}</p>
+            <h3 className="text-2xl font-bold">Hole {holeNumber}</h3>
+            <p className="text-sm">Par {hole.par} · Handicap {hole.strokeIndex}</p>
           </div>
-          <button type="button" className="min-h-[44px] min-w-[44px] text-2xl" disabled={holeNumber === 18} onClick={() => goToHole(holeNumber + 1)} aria-label="Next hole">›</button>
+          <button type="button" className={arrowClass} disabled={holeNumber === holes.length} onClick={() => goToHole(holeNumber + 1)} aria-label="Next hole">›</button>
         </div>
-        <p className="mt-2 text-center text-sm">{scoredCount} of {players.length} scores entered</p>
+        <p className="mt-1 text-center text-sm" role="status">
+          {scores.saveState.failed > 0
+            ? `${scores.saveState.failed} not saved`
+            : scores.saveState.saving > 0 ? 'Saving…' : 'Scores save as you tap'}
+        </p>
       </div>
 
-      {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
+      <nav className="flex gap-1 overflow-x-auto pb-1" aria-label="Jump to a hole">
+        {holes.map((row) => {
+          const current = row.hole === holeNumber
+          const done = holesDone.has(row.hole)
+          return (
+            <button
+              key={row.hole}
+              type="button"
+              ref={(element) => { holeButtons.current[row.hole] = element }}
+              onClick={() => goToHole(row.hole)}
+              aria-current={current ? 'step' : undefined}
+              aria-label={`Hole ${row.hole}${done ? ', scored' : ''}`}
+              className={`min-h-[44px] min-w-[44px] shrink-0 rounded-lg border text-base font-medium ${
+                current
+                  ? 'bg-emerald-900 text-white border-emerald-900'
+                  : done ? 'bg-emerald-100 text-emerald-900 border-emerald-200' : 'bg-white text-gray-700'
+              }`}
+            >
+              {row.hole}
+            </button>
+          )
+        })}
+      </nav>
 
-      <div className="flex flex-wrap gap-2">
-        {players.map((player) => (
-          <button
-            key={player.player_id}
-            type="button"
-            onClick={() => setActivePlayerId(player.player_id)}
-            className={`min-h-[44px] px-3 py-2 rounded-lg text-base ${activePlayer?.player_id === player.player_id ? 'bg-black text-white' : 'bg-white border'}`}
-          >
-            {player.name}
-          </button>
-        ))}
-      </div>
-
-      {activePlayer && (
-        <div className="space-y-3">
-          <p className="text-sm text-gray-600">
-            {activePlayer.name} · {activePlayer.tee || 'Tee'} tees
-            {activePlayer.playingHandicap != null ? ` · Round HCP ${activePlayer.playingHandicap}` : ''}
-            {activePlayer.team ? ` · Team ${activePlayer.team}` : ''}
+      {scores.saveState.failed > 0 && (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 flex flex-wrap items-center justify-between gap-2" role="alert">
+          <p className="text-sm text-red-800">
+            {scores.saveState.failed === 1 ? 'One score has' : `${scores.saveState.failed} scores have`} not saved
+            {scores.saveState.message ? `: ${scores.saveState.message}.` : '.'} Nothing is lost while this screen stays open.
           </p>
-
-          <label className="block text-sm font-medium">
-            Score
-            <input className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base" inputMode="numeric" value={draft.strokes} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, strokes: e.target.value })} />
-          </label>
-          <label className="block text-sm font-medium">
-            Putts
-            <input className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base" inputMode="numeric" value={draft.putts} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, putts: e.target.value })} />
-          </label>
-
-          <fieldset>
-            <legend className="text-sm font-medium mb-2">Tee shot</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {DRIVE_RESULTS.map((result) => (
-                <button
-                  key={result}
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => setDraft({ ...draft, drive_result: result })}
-                  className={`min-h-[44px] rounded-lg border px-2 py-2 text-base ${draft.drive_result === result ? 'bg-black text-white' : 'bg-white'}`}
-                >
-                  {result}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <label className="block text-sm font-medium">
-            First putt distance (feet)
-            <input className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base" inputMode="numeric" value={draft.first_putt_feet} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, first_putt_feet: e.target.value })} />
-          </label>
-          <label className="block text-sm font-medium">
-            Note
-            <textarea className="mt-1 w-full border rounded-lg px-3 py-2 text-base min-h-[88px]" value={draft.note} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
-          </label>
-
-          {!canEdit && <p className="text-sm text-gray-600">You can enter your own hole. The round manager can enter anyone’s.</p>}
-
-          <button type="button" onClick={saveHole} disabled={!canEdit || saving} className="w-full min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base disabled:opacity-50">
-            {saving ? 'Saving…' : 'Save hole'}
+          <button type="button" className="min-h-[44px] px-4 rounded-lg bg-red-700 text-white text-base" onClick={scores.retry}>
+            Try again
           </button>
         </div>
       )}
+      {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
 
-      <div className="flex gap-2">
-        <button type="button" className="flex-1 min-h-[44px] border rounded-lg px-3 py-2 text-base" disabled={holeNumber === 1} onClick={() => goToHole(holeNumber - 1)}>Previous hole</button>
-        {holeNumber < 18 ? (
-          <button type="button" className="flex-1 min-h-[44px] bg-blue-600 text-white rounded-lg px-3 py-2 text-base" onClick={() => goToHole(holeNumber + 1)}>Next hole</button>
-        ) : (
-          <button type="button" className="flex-1 min-h-[44px] bg-blue-600 text-white rounded-lg px-3 py-2 text-base" onClick={finishScoring}>Finish scoring</button>
-        )}
-      </div>
+      <ul className="space-y-2">
+        {players.map((player) => (
+          <PlayerHoleRow
+            key={player.player_id}
+            player={player}
+            hole={hole}
+            row={scores.rows[scoreKey(player.player_id, holeNumber)] || NO_SCORE}
+            progress={playerProgress(scores.rows, player.player_id, holes)}
+            canEdit={Boolean(me && (canManage || player.player_id === me.id))}
+            statsOpen={statsOpen.includes(player.player_id)}
+            onToggleStats={() => toggleStats(player.player_id)}
+            onChange={(changes) => scores.update(player.player_id, holeNumber, changes)}
+            onClear={() => scores.clear(player.player_id, holeNumber)}
+          />
+        ))}
+      </ul>
+
+      {!canManage && (
+        <p className="text-sm text-gray-600">You can enter your own score. The round manager can enter anyone’s.</p>
+      )}
+
+      {confirmingFinish ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-3">
+          <p className="text-base">
+            {holesMissing.length === 1 ? 'Hole' : 'Holes'} {holesMissing.join(', ')} {holesMissing.length === 1 ? 'is' : 'are'} missing a score. Finish anyway?
+          </p>
+          <div className="flex gap-2">
+            <button type="button" className="flex-1 min-h-[44px] border rounded-lg bg-white px-3 py-2 text-base" onClick={() => goToHole(holesMissing[0])}>
+              Go to hole {holesMissing[0]}
+            </button>
+            <button type="button" className="flex-1 min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base disabled:opacity-50" disabled={finishing} onClick={finishRound}>
+              {finishing ? 'Finishing…' : 'Finish anyway'}
+            </button>
+          </div>
+        </div>
+      ) : holeNumber < holes.length ? (
+        <button type="button" className="w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold" onClick={() => goToHole(holeNumber + 1)}>
+          Next: hole {holeNumber + 1}
+        </button>
+      ) : canManage ? (
+        <button type="button" className="w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold disabled:opacity-50" disabled={finishing} onClick={askToFinish}>
+          {finishing ? 'Finishing…' : 'Finish round'}
+        </button>
+      ) : (
+        <p className="text-base text-center text-gray-700">That’s 18. The round manager finishes the round.</p>
+      )}
     </section>
   )
 }
