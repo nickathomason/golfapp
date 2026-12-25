@@ -23,11 +23,19 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [details, setDetails] = useState({
+    course: round.course || '',
+    tee_set: round.tee_set || '',
+    played_on: round.played_on
+  })
+  const detailsChanged = details.course !== (round.course || '')
+    || details.tee_set !== (round.tee_set || '')
+    || details.played_on !== round.played_on
 
   useEffect(() => {
     loadGolfers()
     loadCategories()
-  }, [round])
+  }, [round.id])
 
   const loadGolfers = async () => {
     try {
@@ -169,7 +177,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
       }
       
       if (onRoundUpdated) {
-        onRoundUpdated()
+        onRoundUpdated(updates)
       }
       
     } catch (error) {
@@ -209,8 +217,8 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
             <input
               type="text"
               className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-              value={round.course || ''}
-              onChange={(e) => updateRoundDetails({ course: e.target.value })}
+              value={details.course}
+              onChange={(e) => setDetails({ ...details, course: e.target.value })}
               placeholder="Course name"
             />
           </div>
@@ -221,8 +229,8 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
             <input
               type="text"
               className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-              value={round.tee_set || ''}
-              onChange={(e) => updateRoundDetails({ tee_set: e.target.value })}
+              value={details.tee_set}
+              onChange={(e) => setDetails({ ...details, tee_set: e.target.value })}
               placeholder="Tee set"
             />
           </div>
@@ -233,11 +241,18 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
             <input
               type="date"
               className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-              value={round.played_on || ''}
-              onChange={(e) => updateRoundDetails({ played_on: e.target.value })}
+              value={details.played_on}
+              onChange={(e) => setDetails({ ...details, played_on: e.target.value })}
             />
           </div>
         </div>
+        <button
+          onClick={() => updateRoundDetails(details)}
+          disabled={saving || !detailsChanged || !details.played_on}
+          className="mt-4 min-h-[44px] px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-base disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : 'Save Details'}
+        </button>
       </div>
 
       {/* Assigned Golfers */}
@@ -320,8 +335,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => {
-              const allGolferIds = availableGolfers.map(g => g.id)
-              allGolferIds.forEach(id => addGolferToRound(id))
+              getAvailableGolfersForAssignment().forEach(g => addGolferToRound(g.id))
             }}
             className="min-h-[44px] px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-base disabled:opacity-50"
             disabled={getAvailableGolfersForAssignment().length === 0}

@@ -16,38 +16,11 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
 3. Copy your Project URL and anon/public key
 4. Replace the placeholder values in `.env.local`
 
-## 3. Database Schema
+## 3. Database Schema and Security
 
-Make sure your Supabase database has a `rounds` table with the following structure:
+Follow "Database Setup" in [README.md](README.md).
 
-```sql
-CREATE TABLE rounds (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  date DATE NOT NULL,
-  course_name TEXT NOT NULL,
-  score INTEGER NOT NULL,
-  par INTEGER,
-  putts INTEGER,
-  fairways_hit INTEGER,
-  greens_in_regulation INTEGER,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-```
-
-## 4. Row Level Security (RLS)
-
-If you want to enable user authentication later, you can add RLS policies:
-
-```sql
--- Enable RLS
-ALTER TABLE rounds ENABLE ROW LEVEL SECURITY;
-
--- Allow all operations for now (you can restrict this later)
-CREATE POLICY "Allow all operations" ON rounds FOR ALL USING (true);
-```
-
-## 5. Test the Connection
+## 4. Test the Connection
 
 Run the development server and check the browser console for any connection errors:
 
