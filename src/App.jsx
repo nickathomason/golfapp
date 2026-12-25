@@ -8,6 +8,7 @@ import RoundSetup from './components/RoundSetup'
 import HoleScoring from './components/HoleScoring'
 import ScoreConfirm from './components/ScoreConfirm'
 import RoundsHome from './components/RoundsHome'
+import RoundStats from './components/RoundStats'
 import SettleUp from './components/SettleUp'
 import TabBar from './components/TabBar'
 import { CATEGORY_ORDER, getCategoryLabel } from './categories'
@@ -565,6 +566,7 @@ function Rounds({ online, onSignOut }) {
                     }}
                     onReopened={() => setPhase('settle')}
                   />
+                  <RoundStats round={selected} scoresVersion={scoresVersion} />
                   {isHeritageCourse(selected.course) && (
                     <details className="rounded-2xl border p-3">
                       <summary className="min-h-[44px] flex items-center cursor-pointer text-base font-semibold">Scorecard</summary>
