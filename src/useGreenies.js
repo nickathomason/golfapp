@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { GREENIE_CATEGORIES } from './categories'
 
@@ -8,6 +8,7 @@ export function useGreenies(roundId) {
   const [winners, setWinners] = useState({})
   const [active, setActive] = useState([])
   const [error, setError] = useState(null)
+  const choosingRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -16,26 +17,37 @@ export function useGreenies(roundId) {
         supabase.from('round_results').select('category, player_id').eq('round_id', roundId).in('category', GREENIE_CATEGORIES),
         supabase.from('round_categories').select('category, active').eq('round_id', roundId).in('category', GREENIE_CATEGORIES)
       ])
-      if (cancelled || results.error || categories.error) return
+      if (cancelled || choosingRef.current || results.error || categories.error) return
       const next = {}
       for (const row of results.data || []) next[row.category] = row.player_id
       setWinners(next)
       setActive((categories.data || []).filter((row) => row.active).map((row) => row.category))
     }
     load()
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') load()
+    }, 15000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [roundId])
 
   const choose = useCallback(async (category, playerId) => {
     const previous = winners[category]
+    choosingRef.current = true
     setWinners((current) => ({ ...current, [category]: playerId }))
     setError(null)
     let { error: failure } = await supabase.from('round_results').delete().eq('round_id', roundId).eq('category', category)
     if (!failure && playerId) {
       ({ error: failure } = await supabase.from('round_results').insert({ round_id: roundId, category, player_id: playerId }))
     }
+    choosingRef.current = false
     if (failure) {
       setWinners((current) => ({ ...current, [category]: previous }))
       setError(`The greenie was not saved: ${failure.message}`)

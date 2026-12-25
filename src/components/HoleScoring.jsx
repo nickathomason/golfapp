@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { greenieCategoryByHole, holeResult, strokesGiven, strokesOnHole } from '../bets'
 import { HERITAGE_COURSE_NAME, HERITAGE_HOLES, isHeritageCourse, yardsForTee } from '../heritage'
+import { holesWonLeaderboard } from '../leaderboard'
 import { heritageNineLabel, holeImageUrl, nearbyHoleNumbers, preloadHoleImages } from '../holeImages'
 import { loadHeritageHoles } from '../loadHeritageHoles'
 import { firstOpenHole } from '../rounds'
@@ -11,6 +12,7 @@ import { useGreenies } from '../useGreenies'
 import { useRoundScores } from '../useRoundScores'
 import HoleHud from './HoleHud'
 import PlayerHoleRow from './PlayerHoleRow'
+import RoundLeaderboard from './RoundLeaderboard'
 
 const STATS_OPEN_KEY = 'golf.statsOpen'
 const NO_SCORE = { strokes: null, putts: null, drive_result: null, first_putt_feet: null, note: '' }
@@ -45,7 +47,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
       const [{ data, error }, liveHoles] = await Promise.all([
         supabase
           .from('round_players')
-          .select('player_id, team, tee_set, playing_handicap, profiles(display_name)')
+          .select('player_id, team, tee_set, playing_handicap, profiles(display_name, profile_picture_url)')
           .eq('round_id', round.id),
         isHeritageCourse(round.course) ? loadHeritageHoles() : HERITAGE_HOLES
       ])
@@ -58,6 +60,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         .map((row) => ({
           player_id: row.player_id,
           name: row.profiles?.display_name || 'Player',
+          photoUrl: row.profiles?.profile_picture_url || '',
           team: row.team,
           tee: row.tee_set || round.tee_set,
           playingHandicap: row.playing_handicap
@@ -96,6 +99,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const greenieCategory = greenieCategoryByHole(holes)[hole.hole]
   const greenieWinner = greenieCategory ? greenies.winners[greenieCategory] : null
   const headerYards = yardsForTee(hole, round.tee_set)
+  const leaderboard = useMemo(
+    () => holesWonLeaderboard(players, scores.rows, holes, greenies.winners),
+    [players, scores.rows, holes, greenies.winners]
+  )
 
   const holesDone = useMemo(() => {
     const done = new Set()
@@ -399,6 +406,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
           <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85">
             {HERITAGE_COURSE_NAME} · {heritageNineLabel(holeNumber)}
           </p>
+          <RoundLeaderboard board={leaderboard} tone="hud" />
           <p className="text-center text-xs text-white/70" role="status">{saveStatus}</p>
 
           <div className="hole-hud-glass flex items-center justify-between rounded-full px-1">
@@ -435,6 +443,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         <p className="mt-1 text-center text-sm" role="status">{saveStatus}</p>
       </div>
 
+      <RoundLeaderboard board={leaderboard} />
       {holeJump}
       {scoringBody}
     </section>
