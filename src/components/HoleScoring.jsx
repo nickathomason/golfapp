@@ -5,6 +5,7 @@ import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
 import { loadHeritageHoles } from '../loadHeritageHoles'
 import { firstOpenHole } from '../rounds'
 import { playerProgress, scoreKey } from '../scoring'
+import { isNetworkError } from '../scoreSync'
 import { useGreenies } from '../useGreenies'
 import { useRoundScores } from '../useRoundScores'
 import PlayerHoleRow from './PlayerHoleRow'
@@ -124,6 +125,12 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
     setFinishing(true)
     setMessage(null)
     await scores.flush()
+    if (scores.unsentCount() > 0) {
+      setFinishing(false)
+      setConfirmingFinish(false)
+      setMessage('Some scores have not been sent yet. Finish the round once they are.')
+      return
+    }
     const { error } = await supabase.from('rounds').update({ phase: 'confirm' }).eq('id', round.id)
     setFinishing(false)
     if (error) {
@@ -138,8 +145,14 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
     else setConfirmingFinish(true)
   }
 
-  if (scores.loadError) {
-    return <p className="text-sm text-red-700" role="alert">{scores.loadError}</p>
+  if (scores.loadError && !scores.loaded) {
+    return (
+      <p className="text-sm text-red-700" role="alert">
+        {isNetworkError(scores.loadError)
+          ? 'Could not load the scores. They will load when the signal is back.'
+          : scores.loadError}
+      </p>
+    )
   }
   if (!players.length || !scores.loaded || holeNumber === null) {
     return message
@@ -162,7 +175,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
         </div>
         <p className="mt-1 text-center text-sm" role="status">
           {scores.saveState.failed > 0
-            ? `${scores.saveState.failed} not saved`
+            ? `${scores.saveState.failed} ${scores.saveState.waitingForSignal ? 'waiting to send' : 'not saved'}`
             : scores.saveState.saving > 0 ? 'Saving…' : 'Scores save as you tap'}
         </p>
       </div>
@@ -191,17 +204,27 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
         })}
       </nav>
 
-      {scores.saveState.failed > 0 && (
+      {scores.saveState.failed > 0 && (scores.saveState.waitingForSignal ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 flex flex-wrap items-center justify-between gap-2" role="status">
+          <p className="text-sm text-amber-900">
+            {scores.saveState.failed === 1 ? 'One score is' : `${scores.saveState.failed} scores are`} kept on this phone
+            and will be sent when the signal is back. Keep scoring.
+          </p>
+          <button type="button" className="min-h-[44px] px-4 rounded-lg border border-amber-700 text-amber-900 text-base" onClick={scores.retry}>
+            Send now
+          </button>
+        </div>
+      ) : (
         <div className="rounded-lg border border-red-300 bg-red-50 p-3 flex flex-wrap items-center justify-between gap-2" role="alert">
           <p className="text-sm text-red-800">
-            {scores.saveState.failed === 1 ? 'One score has' : `${scores.saveState.failed} scores have`} not saved
-            {scores.saveState.message ? `: ${scores.saveState.message}.` : '.'} Nothing is lost while this screen stays open.
+            {scores.saveState.failed === 1 ? 'One score was' : `${scores.saveState.failed} scores were`} not saved
+            {scores.saveState.message ? `: ${scores.saveState.message}` : '.'}
           </p>
           <button type="button" className="min-h-[44px] px-4 rounded-lg bg-red-700 text-white text-base" onClick={scores.retry}>
             Try again
           </button>
         </div>
-      )}
+      ))}
       {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
 
       <ul className="space-y-2">
