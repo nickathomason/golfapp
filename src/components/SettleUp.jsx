@@ -4,14 +4,8 @@ import { BET_PAYMENT, greenieCategoryByHole, payoutPreview, proposeWinners } fro
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
 import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
 import { loadHeritageHoles } from '../loadHeritageHoles'
+import { formatMoney } from '../money'
 import { scoreKey } from '../scoring'
-
-function formatMoney(amount) {
-  const dollars = `$${Math.abs(amount).toFixed(2)}`
-  if (amount > 0) return `+${dollars}`
-  if (amount < 0) return `−${dollars}`
-  return dollars
-}
 
 function sameMembers(a, b) {
   return a.length === b.length && a.every((id) => b.includes(id))
@@ -270,7 +264,7 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
             <button type="button" className="flex-1 min-h-[44px] border rounded-lg bg-white px-3 py-2 text-base" onClick={() => setConfirming(false)}>
               Keep editing
             </button>
-            <button type="button" className="flex-1 min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base disabled:opacity-50" disabled={busy} onClick={closeRound}>
+            <button type="button" className="flex-1 min-h-[44px] bg-emerald-800 text-white rounded-lg px-3 py-2 text-base disabled:opacity-50" disabled={busy} onClick={closeRound}>
               {busy ? 'Closing…' : 'Close and pay out'}
             </button>
           </div>

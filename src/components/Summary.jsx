@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
+import { formatMoney } from '../money'
 
 export default function Summary() {
   const [playerTotals, setPlayerTotals] = useState([])
@@ -123,7 +124,7 @@ export default function Summary() {
             onClick={() => setTimeFilter('all')}
             className={`min-h-[44px] px-4 py-2 rounded-lg text-base font-medium ${
               timeFilter === 'all'
-                ? 'bg-blue-500 text-white'
+                ? 'bg-emerald-800 text-white'
                 : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
             }`}
           >
@@ -133,7 +134,7 @@ export default function Summary() {
             onClick={() => setTimeFilter('ytd')}
             className={`min-h-[44px] px-4 py-2 rounded-lg text-base font-medium ${
               timeFilter === 'ytd'
-                ? 'bg-blue-500 text-white'
+                ? 'bg-emerald-800 text-white'
                 : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
             }`}
           >
@@ -143,7 +144,7 @@ export default function Summary() {
             onClick={() => setTimeFilter('mtd')}
             className={`min-h-[44px] px-4 py-2 rounded-lg text-base font-medium ${
               timeFilter === 'mtd'
-                ? 'bg-blue-500 text-white'
+                ? 'bg-emerald-800 text-white'
                 : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
             }`}
           >
@@ -153,7 +154,7 @@ export default function Summary() {
             onClick={() => setTimeFilter('custom')}
             className={`min-h-[44px] px-4 py-2 rounded-lg text-base font-medium ${
               timeFilter === 'custom'
-                ? 'bg-blue-500 text-white'
+                ? 'bg-emerald-800 text-white'
                 : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
             }`}
           >
@@ -226,12 +227,12 @@ export default function Summary() {
                     <td className={`text-right py-3 px-2 sm:px-4 ${
                       player.avgPerRound >= 0 ? 'text-green-600' : 'text-red-600'
                     }`}>
-                      ${player.avgPerRound.toFixed(2)}
+                      {formatMoney(player.avgPerRound)}
                     </td>
                     <td className={`text-right py-3 px-2 sm:px-4 font-bold sm:text-lg ${
                       player.total >= 0 ? 'text-green-600' : 'text-red-600'
                     }`}>
-                      ${player.total.toFixed(2)}
+                      {formatMoney(player.total)}
                     </td>
                   </tr>
                 ))}
