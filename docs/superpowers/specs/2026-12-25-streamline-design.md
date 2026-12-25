@@ -54,9 +54,13 @@ The app proposes each winner; the round's creator can change any of them before 
 
 ## 6. Navigation and styling
 
-- A tab bar at the bottom of the screen replaces the tabs at the top.
-- Each screen has one main button.
+- A tab bar at the bottom of the screen replaces the tabs at the top. It stays clear of the phone's home indicator.
+- The title bar is gone. "Sign out" sits under the home, leaderboard and players screens, and is left off the round and setup screens.
+- Each screen has one main button, in the same green. On the confirm screen the manager's is "Confirm all and settle up"; a player's is "Confirm my score". The manager can also go back to scoring to fix a score.
 - Messages appear on the page, not in pop-up alerts.
+- The round's Edit screen sets each player's team, tee and Round HCP, adds or removes a player (removing asks first), and turns bets on or off. The "Add all" and "Remove all" buttons are gone.
+- On a phone, the players screen shows the list or one player, not both.
+- Money reads +$15.00 and −$5.00 everywhere.
 
 ## 7. Stats
 
