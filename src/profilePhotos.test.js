@@ -6,9 +6,10 @@ describe('profilePhotoUrl', () => {
     expect(profilePhotoUrl('Carl Valentino', 'https://example.com/carl.jpg')).toBe('https://example.com/carl.jpg')
   })
 
-  it('falls back to Carl Valentino’s bundled photo', () => {
+  it('falls back to bundled photos for Carl Valentino and Bob Gansel', () => {
     expect(profilePhotoUrl('  Carl Valentino  ', '')).toBe('/players/carl-valentino.jpg')
     expect(profilePhotoUrl('carl valentino', null)).toBe('/players/carl-valentino.jpg')
+    expect(profilePhotoUrl('Bob Gansel', '')).toBe('/players/bob-gansel.jpg')
   })
 
   it('returns nothing when a player has no photo', () => {
