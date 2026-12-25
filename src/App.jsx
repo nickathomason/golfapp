@@ -7,7 +7,9 @@ import HeritageScorecard from './components/HeritageScorecard'
 import RoundSetup from './components/RoundSetup'
 import HoleScoring from './components/HoleScoring'
 import ScoreConfirm from './components/ScoreConfirm'
+import RoundsHome from './components/RoundsHome'
 import { isHeritageCourse } from './heritage'
+import { findActiveRound, formatRoundDate } from './rounds'
 
 // Helper function to get friendly category names
 const getCategoryLabel = (category) => {
@@ -424,7 +426,7 @@ function Ledger({ round, refreshKey }){
 }
 
 function Rounds({ online }) {
-  const [rounds, setRounds] = useState([])
+  const [rounds, setRounds] = useState(null)
   const [selected, setSelected] = useState(null)
   const [me, setMe] = useState(null)
   const [showAdmin, setShowAdmin] = useState(false)
@@ -460,11 +462,24 @@ function Rounds({ online }) {
 
       const { data } = await supabase.from('rounds').select('*').order('played_on', { ascending: false })
       setRounds(data||[])
+      // Mid-round, the app is reopened to keep scoring, so go straight back to it.
+      const active = findActiveRound(data)
+      if (active) setSelected(active)
     })()
   },[online])
 
   // The database only lets a round's creator change it
   const canManage = Boolean(me && selected && selected.created_by === me.id)
+
+  const openRound = (round) => {
+    setShowAdmin(false)
+    setSelected(round)
+  }
+
+  const setPhase = (phase) => {
+    setSelected((prev) => ({ ...prev, phase }))
+    setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase } : round))
+  }
 
   return (
     <div className="space-y-4">
@@ -508,144 +523,108 @@ function Rounds({ online }) {
       {/* Players View */}
       {currentView === 'players' && <Players currentUser={me} />}
 
-      {/* Rounds View - single column on mobile, 3-column from md up */}
+      {/* Rounds View: one thing at a time, so a phone never has to scroll past a list to reach the round */}
       {currentView === 'rounds' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-          <div className="md:col-span-1 space-y-4 order-2 md:order-1">
+        <div className="max-w-2xl mx-auto">
+          {!me || !rounds ? (
+            <div className="p-4 bg-white rounded-2xl shadow text-sm text-gray-600">Loading rounds…</div>
+          ) : settingUp ? (
             <div className="p-4 bg-white rounded-2xl shadow">
-              <h3 className="font-bold mb-2">New Round</h3>
-              {me ? (
-                settingUp ? (
-                  <RoundSetup
-                    me={me}
-                    onCancel={() => setSettingUp(false)}
-                    onCreated={(r) => {
-                      setRounds([r, ...rounds])
-                      setSelected(r)
-                      setSettingUp(false)
+              <RoundSetup
+                me={me}
+                onCancel={() => setSettingUp(false)}
+                onCreated={(r) => {
+                  setRounds([r, ...rounds])
+                  openRound(r)
+                  setSettingUp(false)
+                }}
+              />
+            </div>
+          ) : !selected ? (
+            <RoundsHome rounds={rounds} me={me} onOpen={openRound} onStart={() => setSettingUp(true)} />
+          ) : (
+            <div className="p-3 sm:p-4 bg-white rounded-2xl shadow space-y-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="min-h-[44px] shrink-0 pr-2 text-base text-blue-700"
+                >
+                  ‹ Rounds
+                </button>
+                <h2 className="flex-1 min-w-0 truncate text-base font-bold text-center">
+                  {selected.course || 'Round'} · {formatRoundDate(selected.played_on)}
+                </h2>
+                {canManage && <button
+                  type="button"
+                  onClick={() => setShowAdmin(!showAdmin)}
+                  className="min-h-[44px] shrink-0 pl-2 text-base text-blue-700"
+                >
+                  {showAdmin ? 'Done' : 'Edit'}
+                </button>}
+              </div>
+
+              {showAdmin && canManage ? (
+                <RoundAdmin
+                  key={selected.id}
+                  round={selected}
+                  onRoundUpdated={(updates) => {
+                    setSelected(prev => ({ ...prev, ...updates }))
+                    setRounds(prev => prev.map(r => r.id === selected.id ? { ...r, ...updates } : r))
+                  }}
+                />
+              ) : selected.phase === 'scoring' ? (
+                <HoleScoring
+                  key={selected.id}
+                  round={selected}
+                  me={me}
+                  canManage={canManage}
+                  onPhaseChange={setPhase}
+                />
+              ) : selected.phase === 'confirm' ? (
+                <ScoreConfirm
+                  key={selected.id}
+                  round={selected}
+                  me={me}
+                  canManage={canManage}
+                  onPhaseChange={setPhase}
+                />
+              ) : selected.phase === 'settle' || selected.phase === 'closed' ? (
+                <>
+                  {isHeritageCourse(selected.course) && (
+                    <HeritageScorecard key={selected.id} round={selected} me={me} canManage={canManage} />
+                  )}
+                  <ResultsEditor
+                    round={selected}
+                    canManage={canManage && selected.phase !== 'closed'}
+                    onRoundClosed={() => {
+                      setLedgerRefresh(prev => prev + 1)
+                      setPhase('closed')
                     }}
                   />
-                ) : (
-                  <>
-                    <div className="text-sm text-gray-600 mb-2">
-                      Logged in as: {me.display_name}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSettingUp(true)}
-                      className="w-full min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base"
-                    >
-                      Start a round
-                    </button>
-                  </>
-                )
+                  <Ledger round={selected} refreshKey={ledgerRefresh} />
+                </>
               ) : (
-                <div className="text-sm text-gray-600">Loading user profile...</div>
+                <>
+                  {isHeritageCourse(selected.course) && (
+                    <HeritageScorecard
+                      key={selected.id}
+                      round={selected}
+                      me={me}
+                      canManage={canManage}
+                    />
+                  )}
+                  <ParticipantList round={selected} />
+                  <ResultsEditor
+                    round={selected}
+                    canManage={canManage}
+                    onRoundClosed={() => setLedgerRefresh(prev => prev + 1)}
+                  />
+                  <Ledger round={selected} refreshKey={ledgerRefresh} />
+                </>
               )}
             </div>
-            <div className="p-4 bg-white rounded-2xl shadow">
-              <h3 className="font-bold mb-2">Rounds</h3>
-              <ul className="space-y-2">
-                {rounds.map(r=> (
-                  <li key={r.id}>
-                    <button
-                      className={`w-full text-left border rounded-lg px-3 py-2 min-h-[44px] text-base ${selected?.id===r.id? 'bg-black text-white':''}`}
-                      onClick={()=>setSelected(r)}>
-                      {r.played_on} • {r.course || 'Course'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <div className="md:col-span-2 space-y-4 order-1 md:order-2">
-            {!selected ? (
-              <div className="p-4 bg-white rounded-2xl shadow">Select a round.</div>
-            ) : (
-              <div className="p-4 bg-white rounded-2xl shadow space-y-4">
-                <div className="flex flex-wrap gap-2 justify-between items-center">
-                  <h2 className="text-xl font-bold truncate min-w-0">
-                    Round • {selected.played_on}
-                    {selected.course ? ` • ${selected.course}` : ''}
-                    {selected.tee_set ? ` • ${selected.tee_set}` : ''}
-                  </h2>
-                  {canManage && <button
-                    onClick={() => setShowAdmin(!showAdmin)}
-                    className="min-h-[44px] px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-base shrink-0"
-                  >
-                    {showAdmin ? 'Hide Admin' : 'Round Admin'}
-                  </button>}
-                </div>
-
-                {showAdmin && canManage ? (
-                  <RoundAdmin
-                    key={selected.id}
-                    round={selected}
-                    onRoundUpdated={(updates) => {
-                      setSelected(prev => ({ ...prev, ...updates }))
-                      setRounds(prev => prev.map(r => r.id === selected.id ? { ...r, ...updates } : r))
-                    }}
-                  />
-                ) : selected.phase === 'scoring' ? (
-                  <HoleScoring
-                    key={selected.id}
-                    round={selected}
-                    me={me}
-                    canManage={canManage}
-                    onPhaseChange={(phase) => {
-                      setSelected((prev) => ({ ...prev, phase }))
-                      setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase } : round))
-                    }}
-                  />
-                ) : selected.phase === 'confirm' ? (
-                  <ScoreConfirm
-                    key={selected.id}
-                    round={selected}
-                    me={me}
-                    canManage={canManage}
-                    onPhaseChange={(phase) => {
-                      setSelected((prev) => ({ ...prev, phase }))
-                      setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase } : round))
-                    }}
-                  />
-                ) : selected.phase === 'settle' || selected.phase === 'closed' ? (
-                  <>
-                    {isHeritageCourse(selected.course) && (
-                      <HeritageScorecard key={selected.id} round={selected} me={me} canManage={canManage} />
-                    )}
-                    <ResultsEditor
-                      round={selected}
-                      canManage={canManage && selected.phase !== 'closed'}
-                      onRoundClosed={() => {
-                        setLedgerRefresh(prev => prev + 1)
-                        setSelected((prev) => ({ ...prev, phase: 'closed' }))
-                        setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase: 'closed' } : round))
-                      }}
-                    />
-                    <Ledger round={selected} refreshKey={ledgerRefresh} />
-                  </>
-                ) : (
-                  <>
-                    {isHeritageCourse(selected.course) && (
-                      <HeritageScorecard
-                        key={selected.id}
-                        round={selected}
-                        me={me}
-                        canManage={canManage}
-                      />
-                    )}
-                    <ParticipantList round={selected} />
-                    <ResultsEditor
-                      round={selected}
-                      canManage={canManage}
-                      onRoundClosed={() => setLedgerRefresh(prev => prev + 1)}
-                    />
-                    <Ledger round={selected} refreshKey={ledgerRefresh} />
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
     </div>
