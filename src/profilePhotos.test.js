@@ -5,6 +5,7 @@ describe('profilePhotoUrl', () => {
   it('uses a saved profile photo when one is set', () => {
     expect(profilePhotoUrl('Dave Guest', 'https://example.com/dave.jpg')).toBe('https://example.com/dave.jpg')
     expect(profilePhotoUrl('Carl Valentino', 'data:image/jpeg;base64,abc')).toBe('data:image/jpeg;base64,abc')
+    expect(profilePhotoUrl('Jeff Peterson', 'https://example.supabase.co/storage/v1/object/public/profile-photos/jeff.jpg')).toBe('https://example.supabase.co/storage/v1/object/public/profile-photos/jeff.jpg')
   })
 
   it('keeps the included photo when a known player has an older saved picture', () => {

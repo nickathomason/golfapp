@@ -3,6 +3,7 @@
 const CACHE = 'golf-tracker'
 const PAGE = '/'
 const SLOW_NETWORK_MS = 4000
+const HOLE_CACHE_LIMIT = 4
 
 // Store the page plus the scripts and styles it uses, and drop those from older builds.
 async function savePage(response) {
@@ -19,8 +20,15 @@ async function savePage(response) {
   }
 }
 
+async function rememberPhoto(request, response) {
+  const cache = await caches.open(CACHE)
+  await cache.put(request, response)
+  const holeRequests = (await cache.keys()).filter((saved) => new URL(saved.url).pathname.startsWith('/courses/heritage/'))
+  const extra = holeRequests.length - HOLE_CACHE_LIMIT
+  for (const stale of holeRequests.slice(0, Math.max(0, extra))) await cache.delete(stale)
+}
+
 self.addEventListener('install', event => {
-  self.skipWaiting()
   event.waitUntil(fetch(PAGE, { cache: 'no-cache' }).then(response => {
     if (!response.ok) throw new Error(`Could not load the app: ${response.status}`)
     return savePage(response)
@@ -28,6 +36,10 @@ self.addEventListener('install', event => {
 })
 
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting()
+})
 
 self.addEventListener('fetch', event => {
   const { request } = event
@@ -47,9 +59,11 @@ self.addEventListener('fetch', event => {
   } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/courses/heritage/') || url.pathname.startsWith('/players/')) {
     // File names change with their content, so a saved copy is always right
     event.respondWith(caches.match(request).then(saved => saved || fetch(request).then(response => {
-      if (response.ok && (url.pathname.startsWith('/courses/heritage/') || url.pathname.startsWith('/players/'))) {
+      if (response.ok && url.pathname.startsWith('/players/')) {
         const copy = response.clone()
         caches.open(CACHE).then(cache => cache.put(request, copy))
+      } else if (response.ok && url.pathname.startsWith('/courses/heritage/')) {
+        rememberPhoto(request, response.clone())
       }
       return response
     })))

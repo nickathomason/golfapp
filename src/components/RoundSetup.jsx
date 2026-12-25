@@ -35,13 +35,10 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const [{ data: courseRows }, { data: playerRows, error }, { data: history }] = await Promise.all([
+      const [{ data: courseRows }, { data: playerRows, error }, { data: history, error: historyError }] = await Promise.all([
         supabase.from('courses').select('id, name').order('name'),
         supabase.rpc('list_players'),
-        supabase
-          .from('round_players')
-          .select('player_id, tee_set, playing_handicap, ghin_index, rounds(played_on, created_at)')
-          .not('tee_set', 'is', null)
+        supabase.rpc('latest_player_settings')
       ])
       if (cancelled) return
       if (error) {
@@ -54,7 +51,20 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
         setCourse(nextCourses[0]?.name || HERITAGE_COURSE_NAME)
       }
       // A failed history lookup only costs the remembered tees, so setup carries on without it.
-      const remembered = lastRoundSettings(history)
+      let remembered = {}
+      if (!historyError && history) {
+        remembered = Object.fromEntries(history.filter((row) => row.tee_set).map((row) => [row.player_id, {
+          tee: row.tee_set,
+          playingHandicap: row.playing_handicap,
+          ghinIndex: row.ghin_index
+        }]))
+      } else {
+        const { data: fallback } = await supabase
+          .from('round_players')
+          .select('player_id, tee_set, playing_handicap, ghin_index, rounds(played_on, created_at)')
+          .not('tee_set', 'is', null)
+        remembered = lastRoundSettings(fallback)
+      }
       setLastSettings(remembered)
       setPlayers(playerRows || [])
       const initial = defaultSetupPlayers(playerRows || [], remembered)
@@ -301,6 +311,10 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
               .map((player) => <option key={player.id} value={player.id}>{player.display_name}</option>)}
           </select>
         </label>
+      )}
+
+      {me && !playing.some((slot) => slot.playerId === me.id) && (
+        <p className="text-sm text-gray-600">You are not on a team for this round. You can still manage it.</p>
       )}
 
       {message && <p className="text-sm text-red-700" role="alert">{message}</p>}

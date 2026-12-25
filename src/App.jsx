@@ -100,8 +100,6 @@ function SetPasswordView({ onDone }) {
 function AuthView() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [isSignUp, setIsSignUp] = useState(false)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState(authLinkError)
   const [forgotPassword, setForgotPassword] = useState(false)
@@ -117,24 +115,6 @@ function AuthView() {
         if (error) throw error
         setForgotSent(true)
         setMessage('Check your email for the password reset link.')
-      } else if (isSignUp) {
-        if (password !== confirmPassword) {
-          setMessage('Passwords do not match.')
-          setLoading(false)
-          return
-        }
-        if (password.length < 6) {
-          setMessage('Password must be at least 6 characters.')
-          setLoading(false)
-          return
-        }
-        const { data, error } = await supabase.auth.signUp({ email, password })
-        if (error) throw error
-        if (data?.user?.identities?.length === 0) {
-          setMessage('An account with this email already exists. Sign in instead.')
-        } else {
-          setMessage('Check your email to confirm your account, then sign in.')
-        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
@@ -195,7 +175,7 @@ function AuthView() {
     <div className="min-h-screen grid place-items-center p-4 sm:p-6">
       <div className="max-w-md w-full bg-white rounded-2xl shadow p-6 space-y-4">
         <h1 className="text-2xl font-bold">Golf Group Tracker</h1>
-        {message && <p className="text-sm text-gray-700">{message}</p>}
+        {message && <p className="text-sm text-gray-700" role="alert">{message}</p>}
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
             className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
@@ -206,43 +186,23 @@ function AuthView() {
             required
             autoComplete="email"
           />
-          {!forgotPassword && (
-            <>
-              <input
-                className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-                type="password"
-                placeholder="Password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required={!isSignUp}
-                autoComplete={isSignUp ? 'new-password' : 'current-password'}
-              />
-              {isSignUp && (
-                <input
-                  className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-                  type="password"
-                  placeholder="Confirm password"
-                  value={confirmPassword}
-                  onChange={e => setConfirmPassword(e.target.value)}
-                  required={isSignUp}
-                  autoComplete="new-password"
-                />
-              )}
-            </>
-          )}
+          <input
+            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+            autoComplete="current-password"
+          />
           <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
-            {loading ? 'Please wait…' : isSignUp ? 'Sign up' : 'Sign in'}
+            {loading ? 'Please wait…' : 'Sign in'}
           </button>
         </form>
         <div className="flex flex-col gap-2 text-center text-sm">
-          <button type="button" onClick={() => setIsSignUp(!isSignUp)} className="text-blue-600 hover:text-blue-800 min-h-[44px] flex items-center justify-center">
-            {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
+          <button type="button" onClick={() => { setForgotPassword(true); setMessage(null) }} className="text-gray-600 hover:text-gray-800 min-h-[44px] flex items-center justify-center">
+            Forgot password?
           </button>
-          {!isSignUp && (
-            <button type="button" onClick={() => { setForgotPassword(true); setMessage(null) }} className="text-gray-600 hover:text-gray-800 min-h-[44px] flex items-center justify-center">
-              Forgot password?
-            </button>
-          )}
         </div>
       </div>
     </div>
@@ -431,17 +391,25 @@ function Rounds({ online, onSignOut }) {
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
   const [settingUp, setSettingUp] = useState(false)
   const [hudFailed, setHudFailed] = useState(false)
+  const [loadError, setLoadError] = useState(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   // Runs again when the connection comes back, in case the first load failed offline
   useEffect(()=>{
-    if (me) return;
-    (async()=>{
+    if (me && rounds) return
+    let cancelled = false
+    ;(async()=>{
+      setLoadError(null)
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      if (!user || cancelled) return
 
       // Try to get existing profile
       let { data: prof, error: profError } = await supabase.from('profiles').select('id, display_name').eq('id', user.id).maybeSingle()
-      if (profError) return
+      if (cancelled) return
+      if (profError) {
+        setLoadError(`Your profile could not be loaded: ${profError.message}`)
+        return
+      }
 
       // If no profile exists, create one
       if (!prof) {
@@ -452,19 +420,29 @@ function Rounds({ online, onSignOut }) {
         }
 
         const { data: newProf, error } = await supabase.from('profiles').insert(profileData).select('id, display_name').single()
-        if (error) return
+        if (cancelled) return
+        if (error) {
+          setLoadError(`Your profile could not be created: ${error.message}`)
+          return
+        }
         prof = newProf
       }
 
       setMe(prof)
 
-      const { data } = await supabase.from('rounds').select('*').order('played_on', { ascending: false })
+      const { data, error: roundsError } = await supabase.from('rounds').select('*').order('played_on', { ascending: false })
+      if (cancelled) return
+      if (roundsError) {
+        setLoadError(`Rounds could not be loaded: ${roundsError.message}`)
+        return
+      }
       setRounds(data||[])
       // Mid-round, the app is reopened to keep scoring, so go straight back to it.
       const active = findActiveRound(data)
       if (active) setSelected(active)
     })()
-  },[online])
+    return () => { cancelled = true }
+  },[online, loadAttempt])
 
   // The database only lets a round's creator change it
   const canManage = Boolean(me && selected && selected.created_by === me.id)
@@ -504,7 +482,22 @@ function Rounds({ online, onSignOut }) {
       {/* Rounds View: one thing at a time, so a phone never has to scroll past a list to reach the round */}
       {currentView === 'rounds' && (
         <div className="max-w-2xl mx-auto">
-          {!me || !rounds ? (
+          {loadError ? (
+            <div className="p-4 bg-white rounded-2xl shadow space-y-3">
+              <p className="text-sm text-red-700" role="alert">{loadError}</p>
+              <button
+                type="button"
+                className="min-h-[44px] px-4 py-2 bg-emerald-800 text-white rounded-lg text-base"
+                onClick={() => {
+                  setMe(null)
+                  setRounds(null)
+                  setLoadAttempt((count) => count + 1)
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : !me || !rounds ? (
             <div className="p-4 bg-white rounded-2xl shadow text-sm text-gray-600">Loading rounds…</div>
           ) : settingUp ? (
             <div className="p-4 bg-white rounded-2xl shadow">
@@ -609,6 +602,9 @@ function Rounds({ online, onSignOut }) {
                 </>
               ) : (
                 <>
+                  <p className="text-sm text-gray-600">
+                    This round was started before the guided scoring flow. Record the winners here, then close it to pay out.
+                  </p>
                   {isHeritageCourse(selected.course) && (
                     <HeritageScorecard
                       key={selected.id}
@@ -647,17 +643,41 @@ function Rounds({ online, onSignOut }) {
 export default function App(){
   const { session, resettingPassword, finishReset } = useSession()
   const online = useOnline()
+  const [updateReady, setUpdateReady] = useState(false)
+  useEffect(() => {
+    const show = () => setUpdateReady(true)
+    window.addEventListener('golf-update-ready', show)
+    return () => window.removeEventListener('golf-update-ready', show)
+  }, [])
   const signOut = () => supabase.auth.signOut()
   const offlineBanner = !online && (
     <p role="status" className="bg-yellow-100 text-yellow-900 text-sm px-3 py-2 text-center">
       You're offline. Scores you enter are kept on this phone and sent when you reconnect.
     </p>
   )
-  if (!session) return <>{offlineBanner}<AuthView /></>
-  if (resettingPassword) return <>{offlineBanner}<SetPasswordView onDone={finishReset} /></>
+  const updateBanner = updateReady && (
+    <p role="status" className="bg-emerald-900 text-white text-sm px-3 py-2 text-center">
+      A new version is ready.{' '}
+      <button
+        type="button"
+        className="underline min-h-[44px]"
+        onClick={() => {
+          navigator.serviceWorker.getRegistration().then((registration) => {
+            registration?.waiting?.postMessage('SKIP_WAITING')
+            window.location.reload()
+          })
+        }}
+      >
+        Update
+      </button>
+    </p>
+  )
+  if (!session) return <>{offlineBanner}{updateBanner}<AuthView /></>
+  if (resettingPassword) return <>{offlineBanner}{updateBanner}<SetPasswordView onDone={finishReset} /></>
   return (
     <div className="min-h-screen bg-gray-50 pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       {offlineBanner}
+      {updateBanner}
       <main className="px-3 py-3 sm:p-4 max-w-5xl mx-auto">
         <Rounds online={online} onSignOut={signOut} />
       </main>

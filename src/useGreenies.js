@@ -24,8 +24,18 @@ export function useGreenies(roundId) {
       setActive((categories.data || []).filter((row) => row.active).map((row) => row.category))
     }
     load()
+    let live = false
+    const channel = supabase
+      .channel(`greenies:${roundId}`)
+      .on('postgres_changes', { schema: 'public', table: 'round_results', event: '*', filter: `round_id=eq.${roundId}` }, () => {
+        if (!cancelled) load()
+      })
+      .subscribe((status) => {
+        live = status === 'SUBSCRIBED'
+        if (live && !cancelled) load()
+      })
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') load()
+      if (document.visibilityState === 'visible' && !live) load()
     }, 15000)
     const onVisible = () => {
       if (document.visibilityState === 'visible') load()
@@ -35,6 +45,7 @@ export function useGreenies(roundId) {
       cancelled = true
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      supabase.removeChannel(channel)
     }
   }, [roundId])
 

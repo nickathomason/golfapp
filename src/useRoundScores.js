@@ -128,6 +128,7 @@ export function useRoundScores(roundId) {
       if (cancelled) return
       showRows(applyRemoteChange(rowsRef.current, change, roundId, saver.isUnsaved))
     }
+    let live = false
     const thisRound = { schema: 'public', table: 'scores', filter: `round_id=eq.${roundId}` }
     const channel = supabase
       .channel(`scores:${roundId}`)
@@ -137,7 +138,8 @@ export function useRoundScores(roundId) {
       .on('postgres_changes', { schema: 'public', table: 'scores', event: 'DELETE' }, onRemoteChange)
       // Anything that changed before the connection was up, or while it was down, is fetched here.
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') refresh()
+        live = status === 'SUBSCRIBED'
+        if (live) refresh()
       })
 
     refresh()
@@ -148,7 +150,10 @@ export function useRoundScores(roundId) {
       else catchUp()
     }
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') catchUp()
+      if (document.visibilityState !== 'visible') return
+      if (saver.failedCount() > 0) saver.retry()
+      // Live updates already carry new scores. The timer is only a backstop when that channel is down.
+      if (!live) refresh()
     }, CHECK_EVERY_MS)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('online', catchUp)
