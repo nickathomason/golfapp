@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
+import { isHeritageCourse, teeOptionsForCourse } from '../heritage'
 
 // Helper function to get friendly category names
 const getCategoryLabel = (category) => {
@@ -226,13 +227,29 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Tee Set
             </label>
-            <input
-              type="text"
-              className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-              value={details.tee_set}
-              onChange={(e) => setDetails({ ...details, tee_set: e.target.value })}
-              placeholder="Tee set"
-            />
+            {isHeritageCourse(details.course) ? (
+              <select
+                className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
+                value={details.tee_set}
+                onChange={(e) => setDetails({ ...details, tee_set: e.target.value })}
+              >
+                <option value="">Select tee...</option>
+                {teeOptionsForCourse(details.course).map((tee) => (
+                  <option key={tee} value={tee}>{tee}</option>
+                ))}
+                {details.tee_set && !teeOptionsForCourse(details.course).includes(details.tee_set) && (
+                  <option value={details.tee_set}>{details.tee_set}</option>
+                )}
+              </select>
+            ) : (
+              <input
+                type="text"
+                className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
+                value={details.tee_set}
+                onChange={(e) => setDetails({ ...details, tee_set: e.target.value })}
+                placeholder="Tee set"
+              />
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">

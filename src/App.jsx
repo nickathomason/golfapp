@@ -3,6 +3,8 @@ import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
 import Summary from './components/Summary'
 import Players from './components/Players'
+import HeritageScorecard from './components/HeritageScorecard'
+import { isHeritageCourse, teeOptionsForCourse } from './heritage'
 
 // Helper function to get friendly category names
 const getCategoryLabel = (category) => {
@@ -269,7 +271,7 @@ function NewRound({ me, onCreated }){
   const [showNewCourse, setShowNewCourse] = useState(false)
   const [newCourseName, setNewCourseName] = useState('')
 
-  const teeOptions = ['Gold', 'Blue', 'Member', 'White', 'Red']
+  const teeOptions = teeOptionsForCourse(course)
 
   useEffect(() => {
     loadCourses()
@@ -355,7 +357,10 @@ function NewRound({ me, onCreated }){
             if (e.target.value === '__new__') {
               setShowNewCourse(true)
             } else {
-              setCourse(e.target.value)
+              const nextCourse = e.target.value
+              setCourse(nextCourse)
+              const nextTees = teeOptionsForCourse(nextCourse)
+              if (!nextTees.includes(tee_set)) setTee(nextTees.includes('Blue') ? 'Blue' : nextTees[0])
             }
           }}
         >
@@ -703,7 +708,11 @@ function Rounds({ online }) {
             ) : (
               <div className="p-4 bg-white rounded-2xl shadow space-y-4">
                 <div className="flex flex-wrap gap-2 justify-between items-center">
-                  <h2 className="text-xl font-bold truncate min-w-0">Round • {selected.played_on}</h2>
+                  <h2 className="text-xl font-bold truncate min-w-0">
+                    Round • {selected.played_on}
+                    {selected.course ? ` • ${selected.course}` : ''}
+                    {selected.tee_set ? ` • ${selected.tee_set}` : ''}
+                  </h2>
                   {canManage && <button
                     onClick={() => setShowAdmin(!showAdmin)}
                     className="min-h-[44px] px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-base shrink-0"
@@ -723,6 +732,14 @@ function Rounds({ online }) {
                   />
                 ) : (
                   <>
+                    {isHeritageCourse(selected.course) && (
+                      <HeritageScorecard
+                        key={selected.id}
+                        round={selected}
+                        me={me}
+                        canManage={canManage}
+                      />
+                    )}
                     <ParticipantList round={selected} />
                     <ResultsEditor
                       round={selected}
