@@ -67,6 +67,14 @@ export function createScoreSaver({ write, delayMs = 600, onStatus = () => {} }) 
       return entries.size
     },
 
+    isUnsaved(key) {
+      return entries.has(key)
+    },
+
+    failedCount() {
+      return [...entries.values()].filter((entry) => entry.failed).length
+    },
+
     dispose() {
       for (const entry of entries.values()) clearTimeout(entry.timer)
     }

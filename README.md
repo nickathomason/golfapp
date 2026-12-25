@@ -8,6 +8,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap
+- **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add/remove players from rounds
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
@@ -23,9 +24,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `21_round_flow.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `22_live_scores.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql` and `sql/21_round_flow.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql` and `sql/22_live_scores.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds.
 
 Files in `sql/archive/` are from previous migrations and should not be used. Some of them create policies that let every user see or change everything.
 
@@ -142,6 +143,7 @@ golf-tracker/
 │   ├── 19_security_and_payout_fixes.sql  # Current policies and payout rules
 │   ├── 20_heritage_course_holes.sql      # Heritage Golf Links hole details
 │   ├── 21_round_flow.sql                 # Round setup, hole stats, and confirmation
+│   ├── 22_live_scores.sql                # Live score updates between phones
 │   └── archive/                   # Historical migration files (unused)
 ├── .env.example                   # Environment variables template
 ├── .gitignore                     # Git ignore rules

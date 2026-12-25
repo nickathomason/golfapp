@@ -119,4 +119,20 @@ describe('createScoreSaver', () => {
 
     expect(onStatus).toHaveBeenLastCalledWith('ron:1', 'error', 'Failed to fetch')
   })
+
+  it('says which scores are still unsent', async () => {
+    const write = vi.fn().mockResolvedValueOnce('Failed to fetch').mockResolvedValue(null)
+    const saver = createScoreSaver({ write, delayMs: 500 })
+
+    expect(saver.isUnsaved('ron:1')).toBe(false)
+    saver.queue('ron:1', { strokes: 4 })
+    expect(saver.isUnsaved('ron:1')).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(saver.isUnsaved('ron:1')).toBe(true)
+    expect(saver.failedCount()).toBe(1)
+
+    await saver.retry()
+    expect(saver.isUnsaved('ron:1')).toBe(false)
+    expect(saver.failedCount()).toBe(0)
+  })
 })

@@ -45,8 +45,12 @@ The app proposes each winner; the round's creator can change any of them before 
 
 ## 5. Live scores and weak signal
 
-- Scores entered on another phone appear without a reload.
-- Scores entered without a signal are kept on the phone and sent when the signal returns.
+- Scores entered on another phone appear without a reload. This uses Supabase Realtime and needs `sql/22_live_scores.sql`.
+- The hole screen also re-reads the round's scores every 15 seconds and when the app comes back to the front, so phones stay in step if a live update is missed or the SQL has not been run.
+- Scores entered without a signal are kept on the phone and sent when the signal returns. They survive closing the app, and go out the next time the round's hole screen is open.
+- A score that has not been sent is never replaced by one from another phone. When two phones change the same player and hole, the last one to reach Supabase wins.
+- The round cannot be finished while this phone still holds unsent scores.
+- A save that Supabase refuses is shown as an error, not as a weak signal.
 
 ## 6. Navigation and styling
 
