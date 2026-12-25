@@ -76,3 +76,37 @@ export function mergeHeritageCard(holeRows, yardRows) {
       yards: yardsByHole[row.hole] || HERITAGE_HOLES[row.hole - 1].yards
     }))
 }
+
+export function cardFromLiveCourseRows(holeRows, teeRows, yardRows) {
+  if (!holeRows || holeRows.length !== 18) return null
+  const teeNameById = {}
+  for (const tee of teeRows || []) {
+    const raw = String(tee.tee_name || tee.color || '').trim()
+    const matched = HERITAGE_TEE_OPTIONS.find((name) => name.toLowerCase() === raw.toLowerCase())
+    if (matched) teeNameById[tee.id] = matched
+  }
+  const holeNumberById = {}
+  for (const hole of holeRows) holeNumberById[hole.id] = hole.hole_number
+
+  const yardsByHole = {}
+  for (const row of yardRows || []) {
+    const holeNumber = holeNumberById[row.course_hole_id]
+    const teeName = teeNameById[row.course_tee_id]
+    if (!holeNumber || !teeName) continue
+    if (!yardsByHole[holeNumber]) yardsByHole[holeNumber] = {}
+    yardsByHole[holeNumber][teeName] = row.yardage
+  }
+
+  return holeRows
+    .slice()
+    .sort((a, b) => a.hole_number - b.hole_number)
+    .map((row) => ({
+      hole: row.hole_number,
+      par: row.par,
+      strokeIndex: row.handicap,
+      yards: {
+        ...HERITAGE_HOLES[row.hole_number - 1].yards,
+        ...(yardsByHole[row.hole_number] || {})
+      }
+    }))
+}
