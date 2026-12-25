@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react'
 import { playerInitials } from '../leaderboard'
-import { profilePhotoUrl } from '../profilePhotos'
+import { bundledPhotoUrl, profilePhotoUrl } from '../profilePhotos'
 
 const SIZES = {
   sm: 'h-9 w-9 text-xs',
@@ -8,14 +9,22 @@ const SIZES = {
 }
 
 export default function PlayerAvatar({ name, photoUrl, size = 'md', tone = 'light' }) {
-  const src = profilePhotoUrl(name, photoUrl)
+  const preferred = profilePhotoUrl(name, photoUrl)
+  const bundled = bundledPhotoUrl(name)
+  const [src, setSrc] = useState(preferred)
   const sizeClass = SIZES[size] || SIZES.md
+
+  useEffect(() => {
+    setSrc(preferred)
+  }, [preferred])
+
   if (src) {
     return (
       <img
         src={src}
         alt=""
         className={`${sizeClass} shrink-0 rounded-full object-cover`}
+        onError={() => setSrc(src !== bundled ? bundled : '')}
       />
     )
   }

@@ -2,17 +2,39 @@ import { normalizeName } from './roundDefaults'
 
 const BUNDLED_PHOTOS = {
   'carl valentino': '/players/carl-valentino.jpg',
+  carl: '/players/carl-valentino.jpg',
   'bob gansel': '/players/bob-gansel.jpg',
+  bob: '/players/bob-gansel.jpg',
   'ron ferriero': '/players/ron-ferriero.jpg',
+  ron: '/players/ron-ferriero.jpg',
   'nick thomason': '/players/nick-thomason.jpg',
+  nick: '/players/nick-thomason.jpg',
   'jeff peterson': '/players/jeff-peterson.jpg',
-  jeff: '/players/jeff-peterson.jpg'
+  'jeffrey peterson': '/players/jeff-peterson.jpg',
+  jeff: '/players/jeff-peterson.jpg',
+  jeffrey: '/players/jeff-peterson.jpg'
+}
+
+function photoKey(name) {
+  return normalizeName(name).replace(/\s+/g, ' ')
+}
+
+export function bundledPhotoUrl(name) {
+  const key = photoKey(name)
+  if (!key) return ''
+  if (BUNDLED_PHOTOS[key]) return BUNDLED_PHOTOS[key]
+  const parts = key.split(' ')
+  if (parts.length > 1) {
+    const firstLast = `${parts[0]} ${parts[parts.length - 1]}`
+    if (BUNDLED_PHOTOS[firstLast]) return BUNDLED_PHOTOS[firstLast]
+  }
+  return ''
 }
 
 export function profilePhotoUrl(name, storedUrl) {
   const saved = String(storedUrl || '').trim()
   if (saved) return saved
-  return BUNDLED_PHOTOS[normalizeName(name)] || ''
+  return bundledPhotoUrl(name)
 }
 
 export function readProfilePhotoFile(file) {
