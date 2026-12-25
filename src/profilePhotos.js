@@ -33,8 +33,12 @@ export function bundledPhotoUrl(name) {
 
 export function profilePhotoUrl(name, storedUrl) {
   const saved = String(storedUrl || '').trim()
-  if (saved) return saved
-  return bundledPhotoUrl(name)
+  const bundled = bundledPhotoUrl(name)
+  // A photo chosen on the phone is stored as a data URL and should still win.
+  // An older saved link should not hide the picture included for this group.
+  if (saved.startsWith('data:image/')) return saved
+  if (bundled) return bundled
+  return saved
 }
 
 export function readProfilePhotoFile(file) {
