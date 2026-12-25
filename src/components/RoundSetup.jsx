@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { HERITAGE_COURSE_NAME, isHeritageCourse, teeOptionsForCourse } from '../heritage'
-import { defaultSetupPlayers } from '../roundDefaults'
+import {
+  DEFAULT_FOURSOME,
+  assignTeam,
+  defaultSetupPlayers,
+  lastRoundSettings,
+  slotForPlayer,
+  teamsReady
+} from '../roundDefaults'
+import { formatRoundDate } from '../rounds'
 
 const todayLocal = () => {
   const d = new Date()
@@ -9,22 +17,33 @@ const todayLocal = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+const REGULAR_KEYS = DEFAULT_FOURSOME.map((slot) => slot.name)
+const inputClass = 'mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base'
+
 export default function RoundSetup({ me, onCreated, onCancel }) {
-  const [step, setStep] = useState(1)
   const [playedOn, setPlayedOn] = useState(todayLocal)
   const [course, setCourse] = useState(HERITAGE_COURSE_NAME)
   const [courses, setCourses] = useState([])
   const [players, setPlayers] = useState([])
-  const [slots, setSlots] = useState([])
+  const [lastSettings, setLastSettings] = useState({})
+  const [slots, setSlots] = useState(null)
+  const [editing, setEditing] = useState([])
+  const [changingDetails, setChangingDetails] = useState(false)
   const [message, setMessage] = useState(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     const load = async () => {
-      const [{ data: courseRows }, { data: playerRows, error }] = await Promise.all([
+      const [{ data: courseRows }, { data: playerRows, error }, { data: history }] = await Promise.all([
         supabase.from('courses').select('id, name').order('name'),
-        supabase.rpc('list_players')
+        supabase.rpc('list_players'),
+        supabase
+          .from('round_players')
+          .select('player_id, tee_set, playing_handicap, ghin_index, rounds(played_on, created_at)')
+          .not('tee_set', 'is', null)
       ])
+      if (cancelled) return
       if (error) {
         setMessage(error.message)
         return
@@ -34,35 +53,79 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       if (!nextCourses.some((row) => isHeritageCourse(row.name))) {
         setCourse(nextCourses[0]?.name || HERITAGE_COURSE_NAME)
       }
+      // A failed history lookup only costs the remembered tees, so setup carries on without it.
+      const remembered = lastRoundSettings(history)
+      setLastSettings(remembered)
       setPlayers(playerRows || [])
-      setSlots(defaultSetupPlayers(playerRows || []))
+      const initial = defaultSetupPlayers(playerRows || [], remembered)
+      setSlots(initial)
+      setEditing(initial.filter((slot) => slot.missing).map((slot) => slot.key))
     }
     load()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
+  if (!slots) {
+    return message
+      ? <p className="text-sm text-red-700" role="alert">{message}</p>
+      : <p className="text-sm text-gray-600">Loading players…</p>
+  }
+
   const teeOptions = teeOptionsForCourse(course)
-  const selectedSlots = slots.filter((slot) => slot.playerId)
-  const missingDefaults = slots.filter((slot) => slot.missing)
+  const playing = slots.filter((slot) => slot.playerId)
+  const ready = teamsReady(slots)
+  const takenIds = playing.map((slot) => slot.playerId)
+  const nameOf = (slot) => players.find((player) => player.id === slot.playerId)?.display_name || slot.name
+  const teamNames = (team) => playing.filter((slot) => slot.team === team).map((slot) => nameOf(slot).split(' ')[0]).join(' and ')
 
   const updateSlot = (key, updates) => {
+    setMessage(null)
     setSlots((current) => current.map((slot) => (slot.key === key ? { ...slot, ...updates } : slot)))
   }
 
-  const teamsReady = useMemo(() => {
-    if (selectedSlots.length < 2) return false
-    const teams = new Set(selectedSlots.map((slot) => slot.team))
-    return selectedSlots.every((slot) => slot.team === '1' || slot.team === '2') && teams.size === 2
-  }, [selectedSlots])
+  const choosePlayer = (slot, playerId) => {
+    if (!playerId) {
+      // A regular's row stays so they can be put back; a guest's row goes away.
+      if (REGULAR_KEYS.includes(slot.key)) updateSlot(slot.key, { playerId: '', team: '' })
+      else setSlots((current) => current.filter((row) => row.key !== slot.key))
+      return
+    }
+    const last = lastSettings[playerId]
+    updateSlot(slot.key, {
+      playerId,
+      missing: false,
+      ...(last ? { tee: last.tee, playingHandicap: String(last.playingHandicap ?? ''), ghinIndex: String(last.ghinIndex ?? '') } : {})
+    })
+  }
+
+  const addPlayer = (playerId) => {
+    const player = players.find((row) => row.id === playerId)
+    if (!player) return
+    setSlots((current) => {
+      const slot = slotForPlayer(player, lastSettings)
+      const key = current.some((row) => row.key === slot.key) ? `${slot.key}-${current.length}` : slot.key
+      return [...current, { ...slot, key }]
+    })
+  }
+
+  const toggleEditing = (key) => {
+    setEditing((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]))
+  }
 
   const startRound = async () => {
     setMessage(null)
     if (!playedOn || !course) return setMessage('Choose a date and course.')
-    if (selectedSlots.length < 2) return setMessage('Add at least two players.')
-    if (!teamsReady) return setMessage('Put every player on team 1 or team 2.')
-    if (selectedSlots.some((slot) => !slot.tee)) return setMessage('Choose a tee for every player.')
+    if (playing.length < 2) return setMessage('Add at least two players.')
+    if (!ready) return setMessage('Put every player on Team 1 or Team 2, with at least one player on each.')
+    if (playing.some((slot) => !slot.tee)) return setMessage('Choose a tee for every player.')
+    if (playing.some((slot) => Number.isNaN(Number(slot.playingHandicap)) || Number.isNaN(Number(slot.ghinIndex)))) {
+      return setMessage('Handicaps must be numbers.')
+    }
 
     setSaving(true)
-    const teeSet = new Set(selectedSlots.map((slot) => slot.tee)).size === 1 ? selectedSlots[0].tee : 'Mixed'
+    const teeSet = new Set(playing.map((slot) => slot.tee)).size === 1 ? playing[0].tee : 'Mixed'
     const { data: round, error } = await supabase
       .from('rounds')
       .insert({
@@ -82,7 +145,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     }
 
     const { error: playerError } = await supabase.from('round_players').insert(
-      selectedSlots.map((slot) => ({
+      playing.map((slot) => ({
         round_id: round.id,
         player_id: slot.playerId,
         team: Number(slot.team),
@@ -101,100 +164,155 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     onCreated(round)
   }
 
+  const teamButton = (slot, team) => {
+    const selected = slot.team === team
+    return (
+      <button
+        type="button"
+        aria-pressed={selected}
+        aria-label={`${nameOf(slot)} on Team ${team}`}
+        onClick={() => {
+          setMessage(null)
+          setSlots((current) => assignTeam(current, slot.key, team))
+        }}
+        className={`min-h-[44px] rounded-lg border px-3 text-base ${selected ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white'}`}
+      >
+        Team {team}
+      </button>
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-bold">Round setup</h3>
-        <button type="button" onClick={onCancel} className="min-h-[44px] px-3 text-base text-gray-700">Cancel</button>
+        <h3 className="text-lg font-bold">Start a round</h3>
+        <button type="button" onClick={onCancel} className="min-h-[44px] px-3 text-base text-blue-700">Cancel</button>
       </div>
-      <p className="text-sm text-gray-600">Step {step} of 3</p>
-      {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
 
-      {step === 1 && (
-        <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3">
+        <p className="text-base">{formatRoundDate(playedOn) || 'No date'} · {course}</p>
+        <button
+          type="button"
+          className="min-h-[44px] shrink-0 text-base text-blue-700"
+          aria-expanded={changingDetails}
+          onClick={() => setChangingDetails(!changingDetails)}
+        >
+          {changingDetails ? 'Done' : 'Change'}
+        </button>
+      </div>
+      {changingDetails && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="block text-sm font-medium">
             Date
-            <input className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base" type="date" value={playedOn} onChange={(e) => setPlayedOn(e.target.value)} />
+            <input className={inputClass} type="date" value={playedOn} onChange={(e) => setPlayedOn(e.target.value)} />
           </label>
           <label className="block text-sm font-medium">
             Course
-            <select className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base" value={course} onChange={(e) => setCourse(e.target.value)}>
+            <select className={inputClass} value={course} onChange={(e) => setCourse(e.target.value)}>
               {!courses.some((row) => row.name === course) && <option value={course}>{course}</option>}
               {courses.map((row) => <option key={row.id} value={row.name}>{row.name}</option>)}
             </select>
           </label>
-          <button type="button" onClick={() => setStep(2)} className="w-full min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base">Next: players</button>
         </div>
       )}
 
-      {step === 2 && (
-        <div className="space-y-3">
-          {missingDefaults.length > 0 && (
-            <p className="text-sm text-gray-700">
-              These regular players were not found: {missingDefaults.map((slot) => slot.name).join(', ')}. Choose the matching profile, or leave that spot empty.
-            </p>
-          )}
-          {slots.map((slot) => (
-            <div key={slot.key} className="border rounded-lg p-3 space-y-2">
-              <label className="block text-sm font-medium">
-                {slot.name}
-                <select
-                  className="mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-                  value={slot.playerId}
-                  onChange={(e) => updateSlot(slot.key, { playerId: e.target.value, missing: false })}
-                >
-                  <option value="">Not playing</option>
-                  {players.map((player) => (
-                    <option key={player.id} value={player.id}>{player.display_name}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                <label className="block text-sm">
-                  Tee
-                  <select className="mt-1 w-full border rounded-lg px-2 py-2 min-h-[44px] text-base" value={slot.tee} onChange={(e) => updateSlot(slot.key, { tee: e.target.value })}>
-                    {teeOptions.map((tee) => <option key={tee} value={tee}>{tee}</option>)}
-                  </select>
-                </label>
-                <label className="block text-sm">
-                  Round HCP
-                  <input className="mt-1 w-full border rounded-lg px-2 py-2 min-h-[44px] text-base" inputMode="decimal" value={slot.playingHandicap} onChange={(e) => updateSlot(slot.key, { playingHandicap: e.target.value })} />
-                </label>
-                <label className="block text-sm">
-                  GHIN
-                  <input className="mt-1 w-full border rounded-lg px-2 py-2 min-h-[44px] text-base" inputMode="decimal" value={slot.ghinIndex} onChange={(e) => updateSlot(slot.key, { ghinIndex: e.target.value })} />
-                </label>
+      <p className="text-sm text-gray-600">
+        {ready
+          ? `Team 1: ${teamNames('1')} · Team 2: ${teamNames('2')}`
+          : 'Tap a team for each player after the tee flip.'}
+      </p>
+
+      <ul className="space-y-2">
+        {slots.map((slot) => {
+          const open = editing.includes(slot.key)
+          const isPlaying = Boolean(slot.playerId)
+          return (
+            <li key={slot.key} className="rounded-2xl border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className={`font-semibold leading-tight ${isPlaying ? '' : 'text-gray-500'}`}>{nameOf(slot)}</p>
+                  <p className="text-sm text-gray-600">
+                    {isPlaying
+                      ? `${slot.tee} · HCP ${slot.playingHandicap === '' ? '—' : slot.playingHandicap}`
+                      : slot.missing ? 'No profile with this name' : 'Not playing'}
+                  </p>
+                </div>
+                {isPlaying && (
+                  <div className="flex gap-1 shrink-0" role="group" aria-label={`${nameOf(slot)} team`}>
+                    {teamButton(slot, '1')}
+                    {teamButton(slot, '2')}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setStep(1)} className="flex-1 min-h-[44px] border rounded-lg px-3 py-2 text-base">Back</button>
-            <button type="button" onClick={() => setStep(3)} className="flex-1 min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base">Next: teams</button>
-          </div>
-        </div>
+
+              <button
+                type="button"
+                className="min-h-[44px] text-sm text-blue-700"
+                aria-expanded={open}
+                onClick={() => toggleEditing(slot.key)}
+              >
+                {open ? 'Done' : isPlaying ? 'Change tee, handicap or player' : 'Choose a player'}
+              </button>
+
+              {open && (
+                <div className="space-y-2">
+                  <label className="block text-sm font-medium">
+                    Player
+                    <select className={inputClass} value={slot.playerId} onChange={(e) => choosePlayer(slot, e.target.value)}>
+                      <option value="">Not playing</option>
+                      {players
+                        .filter((player) => player.id === slot.playerId || !takenIds.includes(player.id))
+                        .map((player) => <option key={player.id} value={player.id}>{player.display_name}</option>)}
+                    </select>
+                  </label>
+                  {isPlaying && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="block text-sm font-medium">
+                        Tee
+                        <select className={inputClass} value={slot.tee} onChange={(e) => updateSlot(slot.key, { tee: e.target.value })}>
+                          {!teeOptions.includes(slot.tee) && <option value={slot.tee}>{slot.tee}</option>}
+                          {teeOptions.map((tee) => <option key={tee} value={tee}>{tee}</option>)}
+                        </select>
+                      </label>
+                      <label className="block text-sm font-medium">
+                        Round HCP
+                        <input className={inputClass} inputMode="decimal" value={slot.playingHandicap} onChange={(e) => updateSlot(slot.key, { playingHandicap: e.target.value })} />
+                      </label>
+                      <label className="block text-sm font-medium">
+                        GHIN
+                        <input className={inputClass} inputMode="decimal" value={slot.ghinIndex} onChange={(e) => updateSlot(slot.key, { ghinIndex: e.target.value })} />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      {players.some((player) => !takenIds.includes(player.id)) && (
+        <label className="block text-sm font-medium">
+          Add another player
+          <select className={inputClass} value="" onChange={(e) => addPlayer(e.target.value)}>
+            <option value="">Choose a player…</option>
+            {players
+              .filter((player) => !takenIds.includes(player.id))
+              .map((player) => <option key={player.id} value={player.id}>{player.display_name}</option>)}
+          </select>
+        </label>
       )}
 
-      {step === 3 && (
-        <div className="space-y-3">
-          <p className="text-sm text-gray-600">Assign teams after the tee flip. There is no default pairing.</p>
-          {selectedSlots.map((slot) => (
-            <label key={slot.key} className="flex items-center justify-between gap-2 border rounded-lg p-3">
-              <span className="font-medium">{players.find((player) => player.id === slot.playerId)?.display_name || slot.name}</span>
-              <select className="border rounded-lg px-3 py-2 min-h-[44px] text-base" value={slot.team} onChange={(e) => updateSlot(slot.key, { team: e.target.value })}>
-                <option value="">Team</option>
-                <option value="1">Team 1</option>
-                <option value="2">Team 2</option>
-              </select>
-            </label>
-          ))}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setStep(2)} className="flex-1 min-h-[44px] border rounded-lg px-3 py-2 text-base">Back</button>
-            <button type="button" onClick={startRound} disabled={saving} className="flex-1 min-h-[44px] bg-black text-white rounded-lg px-3 py-2 text-base disabled:opacity-50">
-              {saving ? 'Starting…' : 'Start scoring'}
-            </button>
-          </div>
-        </div>
-      )}
+      {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
+
+      <button
+        type="button"
+        onClick={startRound}
+        disabled={saving}
+        className="w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold disabled:opacity-50"
+      >
+        {saving ? 'Starting…' : 'Start round'}
+      </button>
     </div>
   )
 }
