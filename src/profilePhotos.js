@@ -4,7 +4,9 @@ const BUNDLED_PHOTOS = {
   'carl valentino': '/players/carl-valentino.jpg',
   'bob gansel': '/players/bob-gansel.jpg',
   'ron ferriero': '/players/ron-ferriero.jpg',
-  'nick thomason': '/players/nick-thomason.jpg'
+  'nick thomason': '/players/nick-thomason.jpg',
+  'jeff peterson': '/players/jeff-peterson.jpg',
+  jeff: '/players/jeff-peterson.jpg'
 }
 
 export function profilePhotoUrl(name, storedUrl) {
