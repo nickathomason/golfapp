@@ -39,7 +39,9 @@ The app proposes each winner; the round's creator can change any of them before 
 
 - Date, course, players, tees, handicaps and teams are on one screen.
 - Teams are set by tapping each name onto Team 1 or Team 2. There is still no default pairing.
+- In an even group, filling one team puts everyone left on the other team. Four players take two taps.
 - Tees, Round HCP and GHIN index start from each player's last round, and fall back to the regular foursome's values.
+- A regular can sit out and another player can be added from the same screen.
 
 ## 5. Live scores and weak signal
 

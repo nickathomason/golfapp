@@ -6,6 +6,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 - **Authentication**: Email and password login, with password reset
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
+- **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add/remove players from rounds
