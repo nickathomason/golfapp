@@ -14,7 +14,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Round stats**: Putts, tee shots, first-putt distance and notes for each player who tracked them
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
-- **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, and Nick Thomason’s photos are included, and photos show on the player list, leaderboard, and score cards
+- **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, and photos show on the player list, leaderboard, and score cards
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
 - **Points & Payouts**: Automatic points calculation and payout distribution
 - **Ledger System**: Complete transaction history with player totals
