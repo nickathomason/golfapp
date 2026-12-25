@@ -118,7 +118,7 @@ function NineTable({ title, holes, teeSet, players, drafts, canEditPlayer, onDra
   )
 }
 
-export default function HeritageScorecard({ round, me, canManage }) {
+export default function HeritageScorecard({ round, me, canManage, onScoresChanged }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
   const [saved, setSaved] = useState({})
@@ -276,6 +276,7 @@ export default function HeritageScorecard({ round, me, canManage }) {
         delete next[key]
         return next
       })
+      onScoresChanged?.()
       return
     }
 
@@ -292,6 +293,7 @@ export default function HeritageScorecard({ round, me, canManage }) {
     }
     setSaved((current) => ({ ...current, [key]: parsed.strokes }))
     setDrafts((current) => ({ ...current, [key]: String(parsed.strokes) }))
+    onScoresChanged?.()
   }
 
   if (loading) {

@@ -1,22 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
+import { getCategoryLabel } from '../categories'
 import { isHeritageCourse, teeOptionsForCourse } from '../heritage'
-
-// Helper function to get friendly category names
-const getCategoryLabel = (category) => {
-  const labels = {
-    'front': 'Front 9',
-    'back': 'Back 9',
-    'overall': 'Overall',
-    'net_overall': 'Net Score',
-    'teams': 'Teams',
-    'greenie_1': 'Greenie 1',
-    'greenie_2': 'Greenie 2',
-    'greenie_3': 'Greenie 3',
-    'greenie_4': 'Greenie 4'
-  }
-  return labels[category] || category
-}
 
 export default function RoundAdmin({ round, onRoundUpdated }) {
   const [availableGolfers, setAvailableGolfers] = useState([])
