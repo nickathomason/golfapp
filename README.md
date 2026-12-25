@@ -6,6 +6,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 - **Authentication**: Email and password login, with password reset
 - **Round Management**: Create and manage golf rounds
+- **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add/remove players from rounds
 - **Results Tracking**: Track winners across multiple categories (front, back, overall, net, teams, greenies)
 - **Points & Payouts**: Automatic points calculation and payout distribution
@@ -20,9 +21,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `19_security_and_payout_fixes.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `20_heritage_course_holes.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql`. It replaces all access policies on the app's tables with a known set, and is safe to run again.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run `sql/20_heritage_course_holes.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details.
 
 Files in `sql/archive/` are from previous migrations and should not be used. Some of them create policies that let every user see or change everything.
 
@@ -136,6 +137,7 @@ golf-tracker/
 │   ├── 02_rls_rpc.sql             # Security policies & RPC functions
 │   ├── 03_... to 18_...           # Later changes, run in number order
 │   ├── 19_security_and_payout_fixes.sql  # Current policies and payout rules
+│   ├── 20_heritage_course_holes.sql      # Heritage Golf Links hole details
 │   └── archive/                   # Historical migration files (unused)
 ├── .env.example                   # Environment variables template
 ├── .gitignore                     # Git ignore rules
@@ -151,7 +153,9 @@ golf-tracker/
 - **profiles** - User profiles with display name and handicap
 - **rounds** - Golf rounds with date, course, and tee set
 - **round_players** - Player participation in rounds
-- **scores** - Per-hole scoring (schema ready, UI not implemented)
+- **scores** - Per-hole gross strokes
+- **course_holes** - Par and stroke index for a course
+- **course_tee_yards** - Yardage for each tee and hole
 - **round_categories** - Category weights for pot distribution
 - **round_results** - Winners per category per round
 - **points_ledger** - Points transactions and payouts
