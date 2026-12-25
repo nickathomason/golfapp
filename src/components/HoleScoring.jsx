@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
 import { loadHeritageHoles } from '../loadHeritageHoles'
+import { firstOpenHole } from '../rounds'
 import { playerProgress, scoreKey } from '../scoring'
 import { useRoundScores } from '../useRoundScores'
 import PlayerHoleRow from './PlayerHoleRow'
@@ -22,7 +23,7 @@ function readStatsOpen() {
 export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
-  const [holeNumber, setHoleNumber] = useState(1)
+  const [holeNumber, setHoleNumber] = useState(null)
   const [message, setMessage] = useState(null)
   const [statsOpen, setStatsOpen] = useState(readStatsOpen)
   const [confirmingFinish, setConfirmingFinish] = useState(false)
@@ -62,6 +63,16 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
       cancelled = true
     }
   }, [round.id, round.course, round.tee_set])
+
+  // Reopening mid-round should land where scoring stopped, not back on hole 1.
+  // A player who is not the manager can only fill in their own card, so theirs decides.
+  const playersLoaded = players.length > 0
+  useEffect(() => {
+    if (holeNumber !== null || !playersLoaded || !scores.loaded) return
+    const everyone = players.map((player) => player.player_id)
+    const mine = canManage || !everyone.includes(me?.id) ? everyone : [me.id]
+    setHoleNumber(firstOpenHole(scores.rows, mine, holes.length))
+  }, [holeNumber, playersLoaded, scores.loaded])
 
   useEffect(() => {
     holeButtons.current[holeNumber]?.scrollIntoView({ block: 'nearest', inline: 'center' })
@@ -122,7 +133,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange }) {
   if (scores.loadError) {
     return <p className="text-sm text-red-700" role="alert">{scores.loadError}</p>
   }
-  if (!players.length || !scores.loaded) {
+  if (!players.length || !scores.loaded || holeNumber === null) {
     return message
       ? <p className="text-sm text-red-700" role="alert">{message}</p>
       : <p className="text-sm text-gray-600">Loading hole scoring…</p>
