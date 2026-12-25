@@ -19,7 +19,7 @@ function statsSummary(row) {
   return parts.join(' · ')
 }
 
-export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, canEdit, statsOpen, onToggleStats, onChange, onClear, tone = 'light' }) {
+export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, tone = 'light' }) {
   const hud = tone === 'hud'
   const yards = yardsForTee(hole, player.tee)
   const summary = statsSummary(row)
@@ -88,6 +88,18 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
             <p className={`w-12 text-center text-3xl font-bold tabular-nums ${hud ? 'text-white' : ''}`}>{row.strokes ?? '–'}</p>
           )}
           <p className={scoreBadgeClass}>{namedScore || (hud ? 'Score' : '')}</p>
+          <p
+            className={`mt-1 text-sm font-semibold tabular-nums ${hud ? 'text-white' : 'text-emerald-950'}`}
+            aria-label={`${player.name} has won ${holesWon} ${holesWon === 1 ? 'hole' : 'holes'}`}
+          >
+            {holesWon}
+          </p>
+          <p
+            className={`flex max-w-[8.5rem] flex-wrap justify-center gap-x-1 text-sm leading-tight ${hud ? 'text-lime-300' : 'text-emerald-800'}`}
+            aria-label={marks.length ? `${player.name} marks: ${marks.join(' ')}` : `${player.name} has no hole or greenie marks yet`}
+          >
+            {marks.length ? marks.map((mark, index) => <span key={`${mark}-${index}`}>{mark}</span>) : '·'}
+          </p>
         </div>
       </div>
 

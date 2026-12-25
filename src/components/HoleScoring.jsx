@@ -235,22 +235,27 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
       {message && <p className={`text-sm ${hud ? 'text-red-200' : 'text-red-700'}`} role="alert">{message}</p>}
 
       <ul className="space-y-2">
-        {players.map((player) => (
-          <PlayerHoleRow
-            key={player.player_id}
-            player={player}
-            hole={hole}
-            strokesHere={strokesHere(player)}
-            row={scores.rows[scoreKey(player.player_id, holeNumber)] || NO_SCORE}
-            progress={playerProgress(scores.rows, player.player_id, holes)}
-            canEdit={Boolean(me && (canManage || player.player_id === me.id))}
-            statsOpen={statsOpen.includes(player.player_id)}
-            onToggleStats={() => toggleStats(player.player_id)}
-            onChange={(changes) => scores.update(player.player_id, holeNumber, changes)}
-            onClear={() => scores.clear(player.player_id, holeNumber)}
-            tone={tone}
-          />
-        ))}
+        {players.map((player) => {
+          const standing = leaderboard.standings.find((row) => row.player.player_id === player.player_id)
+          return (
+            <PlayerHoleRow
+              key={player.player_id}
+              player={player}
+              hole={hole}
+              strokesHere={strokesHere(player)}
+              row={scores.rows[scoreKey(player.player_id, holeNumber)] || NO_SCORE}
+              progress={playerProgress(scores.rows, player.player_id, holes)}
+              holesWon={standing?.holesWon || 0}
+              marks={standing?.marks || []}
+              canEdit={Boolean(me && (canManage || player.player_id === me.id))}
+              statsOpen={statsOpen.includes(player.player_id)}
+              onToggleStats={() => toggleStats(player.player_id)}
+              onChange={(changes) => scores.update(player.player_id, holeNumber, changes)}
+              onClear={() => scores.clear(player.player_id, holeNumber)}
+              tone={tone}
+            />
+          )
+        })}
       </ul>
 
       {(players.some((player) => strokesHere(player) > 0) || result.decided) && (
