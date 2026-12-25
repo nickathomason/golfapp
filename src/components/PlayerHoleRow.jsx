@@ -19,7 +19,7 @@ function statsSummary(row) {
   return parts.join(' · ')
 }
 
-export default function PlayerHoleRow({ player, hole, row, progress, canEdit, statsOpen, onToggleStats, onChange, onClear }) {
+export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, canEdit, statsOpen, onToggleStats, onChange, onClear }) {
   const yards = yardsForTee(hole, player.tee)
   const summary = statsSummary(row)
   const details = [player.tee, yards ? `${yards} yds` : null].filter(Boolean).join(' · ')
@@ -34,7 +34,14 @@ export default function PlayerHoleRow({ player, hole, row, progress, canEdit, st
     <li className="rounded-2xl border bg-white p-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-lg leading-tight">{player.name}</p>
+          <p className="font-semibold text-lg leading-tight">
+            {player.name}
+            {strokesHere > 0 && (
+              <span className="ml-1 text-emerald-700" role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
+                {'●'.repeat(strokesHere)}
+              </span>
+            )}
+          </p>
           {details && <p className="text-sm text-gray-600">{details}</p>}
           <p className="text-sm text-gray-600">
             {progress.holes === 0

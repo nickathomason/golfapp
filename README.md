@@ -9,7 +9,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add/remove players from rounds
-- **Results Tracking**: Track winners across multiple categories (front, back, overall, net, teams, greenies)
+- **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
 - **Points & Payouts**: Automatic points calculation and payout distribution
 - **Ledger System**: Complete transaction history with player totals
 
