@@ -16,7 +16,18 @@ import PlayerHoleRow from './PlayerHoleRow'
 import RoundLeaderboard from './RoundLeaderboard'
 
 const STATS_OPEN_KEY = 'golf.statsOpen'
-const NO_SCORE = { strokes: null, putts: null, drive_result: null, first_putt_feet: null, note: '' }
+const NO_SCORE = {
+  strokes: null,
+  putts: null,
+  drive_result: null,
+  first_putt_feet: null,
+  fairway_bunker: null,
+  greenside_bunker: null,
+  hazard_water: null,
+  drop_shots: null,
+  out_of_bounds: null,
+  note: ''
+}
 
 // Whoever tracks putts and tee shots wants that panel open on every hole, so remember it.
 function readStatsOpen() {

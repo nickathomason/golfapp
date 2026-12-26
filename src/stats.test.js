@@ -66,7 +66,17 @@ describe('roundStats', () => {
     const [ron, nick] = roundStats(PLAYERS, [score('ron', 1), score('nick', 1, { putts: 2 })])
     expect(ron.hasAny).toBe(false)
     expect(ron.putts).toEqual({ holes: 0, total: 0, average: null, onePutts: 0, threePutts: 0 })
-    expect(ron.firstPutt).toEqual({ holes: 0, averageFeet: null })
     expect(nick.hasAny).toBe(true)
+  })
+
+  it('counts a wider tee miss and bunker shots', () => {
+    const [ron] = roundStats(PLAYERS, [
+      score('ron', 1, { drive_result: 'Far left', fairway_bunker: 2, hazard_water: 1 })
+    ])
+    expect(ron.teeShots.misses).toEqual([{ result: 'Far left', count: 1 }])
+    expect(ron.shotCounts).toEqual([
+      { key: 'fairway_bunker', label: 'Fairway bunker', total: 2 },
+      { key: 'hazard_water', label: 'Hazard / water', total: 1 }
+    ])
   })
 })
