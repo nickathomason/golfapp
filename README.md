@@ -4,7 +4,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ## Features
 
-- **Authentication**: Email and password login, with password reset
+- **Authentication**: Email and password login, with password reset. The sign-in screen does not offer new accounts.
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap
@@ -14,7 +14,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Round stats**: Putts, tee shots, first-putt distance, bunker shots, penalty shots, and notes for each player who tracked them
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
-- **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, leaderboard, and score cards. A photo chosen on the phone replaces the included picture.
+- **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
 - **Points & Payouts**: Automatic points calculation and payout distribution
 - **Ledger System**: Complete transaction history with player totals
@@ -28,9 +28,11 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `24_shot_logging.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers. If `sql/23_app_improvements.sql` is in the folder, run it before `24_shot_logging.sql`.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `24_shot_logging.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, and `sql/24_shot_logging.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, and `sql/24_shot_logging.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses.
+
+To see which files are recorded, run `select filename, applied_at from schema_migrations order by filename;`.
 
 Files in `sql/archive/` are from previous migrations and should not be used. Some of them create policies that let every user see or change everything.
 
@@ -134,28 +136,24 @@ Make sure to set these environment variables in your hosting platform:
 ```
 golf-tracker/
 ├── src/
-│   ├── App.jsx                    # Main application component
-│   ├── main.jsx                   # React entry point
-│   ├── supabaseClient.js          # Supabase client configuration
-│   ├── components/
-│   │   └── RoundAdmin.jsx         # Player management component
+│   ├── App.jsx                    # Sign-in and the round, season, and players screens
+│   ├── main.jsx                   # React entry point and service worker updates
+│   ├── HoleScoring.jsx            # In components/: hole-by-hole scoring
+│   ├── useRoundScores.js          # Live scores and the offline save queue
+│   ├── components/                # Setup, scoring, confirm, settle-up, players
 │   └── index.css                  # Global styles (Tailwind)
 ├── sql/
 │   ├── 01_schema.sql              # Database schema
-│   ├── 02_rls_rpc.sql             # Security policies & RPC functions
-│   ├── 03_... to 18_...           # Later changes, run in number order
 │   ├── 19_security_and_payout_fixes.sql  # Current policies and payout rules
 │   ├── 20_heritage_course_holes.sql      # Heritage Golf Links hole details
 │   ├── 21_round_flow.sql                 # Round setup, hole stats, and confirmation
 │   ├── 22_live_scores.sql                # Live score updates between phones
+│   ├── 23_app_improvements.sql           # Applied-file record, photo storage, close status
+│   ├── 24_shot_logging.sql               # Bunker, penalty, and tee-shot counts
 │   └── archive/                   # Historical migration files (unused)
+├── .github/workflows/ci.yml       # Tests and production build on each pull request
 ├── .env.example                   # Environment variables template
-├── .gitignore                     # Git ignore rules
-├── index.html                     # HTML entry point
-├── package.json                   # Dependencies and scripts
-├── tailwind.config.js             # Tailwind configuration
-├── postcss.config.js              # PostCSS configuration
-└── vite.config.js                 # Vite configuration
+└── package.json                   # Dependencies and scripts
 ```
 
 ## Database Schema Overview

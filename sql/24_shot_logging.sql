@@ -24,6 +24,15 @@ alter table scores add constraint scores_shot_counts_check
     and (out_of_bounds is null or out_of_bounds >= 0)
   );
 
+do $$
+begin
+  if to_regclass('public.schema_migrations') is not null then
+    insert into schema_migrations (filename) values ('24_shot_logging.sql')
+    on conflict (filename) do nothing;
+  end if;
+end
+$$;
+
 commit;
 
 notify pgrst, 'reload schema';

@@ -5,6 +5,7 @@ import { formatMoney } from '../money'
 export default function Summary() {
   const [playerTotals, setPlayerTotals] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [timeFilter, setTimeFilter] = useState('all') // all, ytd, mtd, custom
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -16,6 +17,7 @@ export default function Summary() {
   const loadSummary = async () => {
     try {
       setLoading(true)
+      setLoadError(null)
 
       // Determine date filter
       let dateFilter = null
@@ -47,7 +49,7 @@ export default function Summary() {
       const { data: rounds, error: roundsError } = await roundsQuery
 
       if (roundsError) {
-        console.error('Error loading rounds:', roundsError)
+        setLoadError(`The season totals could not be loaded: ${roundsError.message}`)
         return
       }
 
@@ -64,7 +66,7 @@ export default function Summary() {
         .in('round_id', roundIds)
 
       if (ledgerError) {
-        console.error('Error loading ledger:', ledgerError)
+        setLoadError(`The season totals could not be loaded: ${ledgerError.message}`)
         return
       }
 
@@ -95,7 +97,7 @@ export default function Summary() {
       setPlayerTotals(totalsArray)
 
     } catch (error) {
-      console.error('Error in loadSummary:', error)
+      setLoadError(`The season totals could not be loaded: ${error.message}`)
     } finally {
       setLoading(false)
     }
@@ -110,13 +112,24 @@ export default function Summary() {
   }
 
   if (loading) {
-    return <div className="p-4">Loading summary...</div>
+    return <div className="p-4">Loading season totals…</div>
+  }
+
+  if (loadError) {
+    return (
+      <div className="bg-white p-4 rounded-2xl shadow space-y-3">
+        <p className="text-sm text-red-700" role="alert">{loadError}</p>
+        <button type="button" className="min-h-[44px] px-4 py-2 bg-emerald-800 text-white rounded-lg text-base" onClick={loadSummary}>
+          Retry
+        </button>
+      </div>
+    )
   }
 
   return (
     <div className="space-y-4">
       <div className="bg-white p-4 rounded-2xl shadow">
-        <h2 className="text-2xl font-bold mb-4">Leaderboard</h2>
+        <h2 className="text-2xl font-bold mb-4">Season</h2>
 
         {/* Time Filter Buttons - touch-friendly */}
         <div className="flex flex-wrap gap-2 mb-4">

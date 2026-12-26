@@ -6,7 +6,7 @@ const ICONS = {
 
 const TABS = [
   { view: 'rounds', label: 'Rounds' },
-  { view: 'summary', label: 'Leaderboard' },
+  { view: 'summary', label: 'Season' },
   { view: 'players', label: 'Players' }
 ]
 
