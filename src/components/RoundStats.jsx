@@ -30,7 +30,7 @@ export default function RoundStats({ round, scoresVersion = 0 }) {
         supabase.from('round_players').select('player_id, profiles(display_name)').eq('round_id', round.id),
         supabase
           .from('scores')
-          .select('player_id, hole, strokes, putts, drive_result, first_putt_feet, note')
+          .select('player_id, hole, strokes, putts, drive_result, first_putt_feet, fairway_bunker, greenside_bunker, hazard_water, drop_shots, out_of_bounds, note')
           .eq('round_id', round.id)
       ])
       if (cancelled || !playerRows || !scoreRows) return
@@ -79,6 +79,12 @@ export default function RoundStats({ round, scoresVersion = 0 }) {
                   label="First putt"
                   value={`${oneDecimal(entry.firstPutt.averageFeet)} ft on average`}
                   detail={`Measured on ${count(entry.firstPutt.holes, 'hole', 'holes')}`}
+                />
+              )}
+              {entry.shotCounts.length > 0 && (
+                <StatLine
+                  label="Bunkers and penalties"
+                  value={entry.shotCounts.map((shot) => `${shot.label} ${shot.total}`).join(' · ')}
                 />
               )}
               {entry.notes.length > 0 && (

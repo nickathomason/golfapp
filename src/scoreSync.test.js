@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { applyRemoteChange, createPendingStore, isNetworkError, mergeServerScores } from './scoreSync'
 
-const row = (strokes, extra = {}) => ({ strokes, putts: null, drive_result: null, first_putt_feet: null, note: '', ...extra })
+const row = (strokes, extra = {}) => ({
+  strokes,
+  putts: null,
+  drive_result: null,
+  first_putt_feet: null,
+  fairway_bunker: null,
+  greenside_bunker: null,
+  hazard_water: null,
+  drop_shots: null,
+  out_of_bounds: null,
+  note: '',
+  ...extra
+})
 const none = () => false
 
 function fakeStorage(initial = {}) {

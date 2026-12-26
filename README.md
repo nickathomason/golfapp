@@ -11,7 +11,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the existing group scoring controls kept on frosted cards. Other courses keep the plain scoring layout
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
 - **Live leaderboard**: The scoring screen shows who leads in holes won, AS when everyone is square, and a mark for each hole won or greenie. Each golfer’s card also keeps that running total and those marks under the score
-- **Round stats**: Putts, tee shots, first-putt distance and notes for each player who tracked them
+- **Round stats**: Putts, tee shots, first-putt distance, bunker shots, penalty shots, and notes for each player who tracked them
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, leaderboard, and score cards. A photo chosen on the phone replaces the included picture.
@@ -28,9 +28,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `22_live_scores.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `24_shot_logging.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers. If `sql/23_app_improvements.sql` is in the folder, run it before `24_shot_logging.sql`.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql` and `sql/22_live_scores.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, and `sql/24_shot_logging.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses.
 
 Files in `sql/archive/` are from previous migrations and should not be used. Some of them create policies that let every user see or change everything.
 

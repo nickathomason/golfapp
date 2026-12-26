@@ -6,6 +6,11 @@ export function rowFromDb(row) {
     putts: row.putts ?? null,
     drive_result: row.drive_result || null,
     first_putt_feet: row.first_putt_feet ?? null,
+    fairway_bunker: row.fairway_bunker ?? null,
+    greenside_bunker: row.greenside_bunker ?? null,
+    hazard_water: row.hazard_water ?? null,
+    drop_shots: row.drop_shots ?? null,
+    out_of_bounds: row.out_of_bounds ?? null,
     note: row.note || ''
   }
 }

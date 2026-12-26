@@ -1,4 +1,4 @@
-import { DRIVE_RESULTS } from './roundDefaults'
+import { DRIVE_RESULTS, SHOT_COUNTS } from './roundDefaults'
 
 const HIT = 'Hit'
 
@@ -21,6 +21,11 @@ export function roundStats(players, rows) {
     const notes = mine
       .filter((row) => row.note && row.note.trim())
       .map((row) => ({ hole: row.hole, note: row.note.trim() }))
+    const shotCounts = SHOT_COUNTS.map(({ key, label }) => ({
+      key,
+      label,
+      total: mine.reduce((sum, row) => sum + (Number(row[key]) || 0), 0)
+    })).filter((entry) => entry.total > 0)
 
     const misses = DRIVE_RESULTS
       .filter((result) => result !== HIT)
@@ -44,7 +49,8 @@ export function roundStats(players, rows) {
       },
       firstPutt: { holes: firstPutts.length, averageFeet: average(firstPutts) },
       notes,
-      hasAny: putts.length + teeShots.length + firstPutts.length + notes.length > 0
+      shotCounts,
+      hasAny: putts.length + teeShots.length + firstPutts.length + notes.length + shotCounts.length > 0
     }
   })
 }

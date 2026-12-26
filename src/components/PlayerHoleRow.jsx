@@ -1,7 +1,9 @@
 import PlayerAvatar from './PlayerAvatar'
+import ShotCountRow from './ShotCountRow'
 import Stepper from './Stepper'
+import TeeShotPad from './TeeShotPad'
 import { yardsForTee } from '../heritage'
-import { DRIVE_RESULTS } from '../roundDefaults'
+import { SHOT_COUNTS } from '../roundDefaults'
 import {
   MAX_FIRST_PUTT_FEET,
   PUTT_LIMITS,
@@ -16,6 +18,9 @@ function statsSummary(row) {
   if (row.putts != null) parts.push(`${row.putts} ${row.putts === 1 ? 'putt' : 'putts'}`)
   if (row.drive_result) parts.push(`Tee shot ${row.drive_result.toLowerCase()}`)
   if (row.first_putt_feet != null) parts.push(`First putt ${row.first_putt_feet} ft`)
+  for (const shot of SHOT_COUNTS) {
+    if (row[shot.key]) parts.push(`${shot.label} ${row[shot.key]}`)
+  }
   if (row.note) parts.push('Note')
   return parts.join(' · ')
 }
@@ -27,11 +32,6 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
   const details = [player.tee, yards ? `${yards} yds` : null].filter(Boolean).join(' · ')
   const statsId = `stats-${player.player_id}`
   const namedScore = scoreName(row.strokes, hole.par)
-
-  const setFirstPutt = (text) => {
-    const digits = text.replace(/\D/g, '')
-    onChange({ first_putt_feet: digits === '' ? null : Math.min(MAX_FIRST_PUTT_FEET, Number(digits)) })
-  }
 
   const cardClass = hud
     ? 'hole-hud-glass rounded-3xl p-3 text-white'
@@ -45,12 +45,6 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
   const inputClass = hud
     ? 'border border-white/20 bg-white/10 text-white rounded-lg px-3 py-2 min-h-[44px] text-base'
     : 'border rounded-lg px-3 py-2 min-h-[44px] text-base'
-  const driveIdleClass = hud
-    ? 'min-h-[44px] rounded-lg border border-white/20 bg-white/10 px-2 py-2 text-base text-white'
-    : 'min-h-[44px] rounded-lg border px-2 py-2 text-base bg-white'
-  const driveSelectedClass = hud
-    ? 'min-h-[44px] rounded-lg border border-lime-400 bg-lime-400 px-2 py-2 text-base text-emerald-950'
-    : 'min-h-[44px] rounded-lg border px-2 py-2 text-base bg-emerald-800 text-white border-emerald-800'
   const scoreBadgeClass = hud
     ? `inline-flex min-h-[22px] items-center rounded-full px-2 text-xs font-semibold uppercase tracking-wide ${
         namedScore === 'Par' ? 'bg-lime-400 text-emerald-950' : namedScore ? 'bg-white/15 text-white' : 'text-transparent'
@@ -134,36 +128,27 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
             />
           </div>
 
-          <fieldset>
-            <legend className="text-sm font-medium mb-2">Tee shot</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {DRIVE_RESULTS.map((result) => {
-                const selected = row.drive_result === result
-                return (
-                  <button
-                    key={result}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => onChange({ drive_result: selected ? null : result })}
-                    className={selected ? driveSelectedClass : driveIdleClass}
-                  >
-                    {result}
-                  </button>
-                )
-              })}
-            </div>
-          </fieldset>
+          <TeeShotPad
+            playerName={player.name}
+            value={row.drive_result}
+            tone={tone}
+            onChange={(drive_result) => onChange({ drive_result })}
+          />
 
-          <label className="flex items-center justify-between gap-3 text-sm font-medium">
-            First putt (feet)
-            <input
-              className={`w-24 text-center ${inputClass}`}
-              inputMode="numeric"
-              autoComplete="off"
-              value={row.first_putt_feet ?? ''}
-              onChange={(event) => setFirstPutt(event.target.value)}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">1st putt distance</span>
+            <Stepper
+              size="small"
+              tone={tone}
+              label={`${player.name} first putt feet`}
+              value={row.first_putt_feet}
+              onStep={(delta) => onChange({
+                first_putt_feet: stepCount(row.first_putt_feet, delta, { start: 10, min: 0, max: MAX_FIRST_PUTT_FEET })
+              })}
             />
-          </label>
+          </div>
+
+          <ShotCountRow playerName={player.name} row={row} onChange={onChange} tone={tone} />
 
           <label className="block text-sm font-medium">
             Note

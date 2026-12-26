@@ -4,7 +4,18 @@ import { createScoreSaver } from './scoreSaver'
 import { scoreKey, splitScoreKey } from './scoring'
 import { applyRemoteChange, createPendingStore, isNetworkError, mergeServerScores, rowFromDb } from './scoreSync'
 
-const EMPTY_ROW = { strokes: null, putts: null, drive_result: null, first_putt_feet: null, note: '' }
+const EMPTY_ROW = {
+  strokes: null,
+  putts: null,
+  drive_result: null,
+  first_putt_feet: null,
+  fairway_bunker: null,
+  greenside_bunker: null,
+  hazard_water: null,
+  drop_shots: null,
+  out_of_bounds: null,
+  note: ''
+}
 
 // Covers a phone that misses live updates, and retries scores that could not be sent.
 const CHECK_EVERY_MS = 15000
@@ -58,6 +69,11 @@ export function useRoundScores(roundId) {
           putts: row.putts,
           drive_result: row.drive_result,
           first_putt_feet: row.first_putt_feet,
+          fairway_bunker: row.fairway_bunker,
+          greenside_bunker: row.greenside_bunker,
+          hazard_water: row.hazard_water,
+          drop_shots: row.drop_shots,
+          out_of_bounds: row.out_of_bounds,
           note: row.note.trim() || null
         }, { onConflict: 'round_id,player_id,hole' })
         return error?.message || null
@@ -98,7 +114,7 @@ export function useRoundScores(roundId) {
       const versionAtStart = localVersionRef.current
       const { data, error } = await supabase
         .from('scores')
-        .select('player_id, hole, strokes, putts, drive_result, first_putt_feet, note')
+        .select('player_id, hole, strokes, putts, drive_result, first_putt_feet, fairway_bunker, greenside_bunker, hazard_water, drop_shots, out_of_bounds, note')
         .eq('round_id', roundId)
       refreshing = false
       if (cancelled) return
