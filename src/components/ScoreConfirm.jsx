@@ -39,6 +39,7 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
   }
 
   const mine = players.find((player) => player.player_id === me?.id)
+  const waiting = players.filter((player) => !player.score_confirmed)
 
   const confirm = async (playerIds) => {
     if (playerIds.length === 0) return true
@@ -73,8 +74,8 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
   const confirmAllAndSettle = async () => {
     setWorking(true)
     setMessage(null)
-    const waiting = players.filter((player) => !player.score_confirmed).map((player) => player.player_id)
-    if (await confirm(waiting)) await setPhase('settle')
+    const waitingIds = waiting.map((player) => player.player_id)
+    if (await confirm(waitingIds)) await setPhase('settle')
     setWorking(false)
   }
 
@@ -125,6 +126,11 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
 
       {canManage ? (
         <>
+          {waiting.length > 0 && (
+            <p className="text-sm text-amber-800">
+              Still waiting on {waiting.map((player) => player.profiles?.display_name || 'a player').join(', ')}.
+            </p>
+          )}
           <button type="button" className={primaryClass} disabled={working} onClick={confirmAllAndSettle}>
             Confirm all and settle up
           </button>

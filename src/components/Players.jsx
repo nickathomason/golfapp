@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
-import { readProfilePhotoFile } from '../profilePhotos'
+import { isStalePhotoUrl, uploadProfilePhoto } from '../profilePhotos'
 import PlayerAvatar from './PlayerAvatar'
 
 export default function Players({ currentUser }) {
@@ -11,6 +11,7 @@ export default function Players({ currentUser }) {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null)
   const [photoError, setPhotoError] = useState(null)
+  const [loadError, setLoadError] = useState(null)
   const [formData, setFormData] = useState({
     display_name: '',
     email: '',
@@ -28,17 +29,18 @@ export default function Players({ currentUser }) {
   const loadPlayers = async () => {
     try {
       setLoading(true)
+      setLoadError(null)
       const { data, error } = await supabase
         .rpc('list_players')
 
       if (error) {
-        console.error('Error loading players:', error)
+        setLoadError(`Players could not be loaded: ${error.message}`)
         return
       }
 
       setPlayers(data || [])
     } catch (error) {
-      console.error('Error in loadPlayers:', error)
+      setLoadError(`Players could not be loaded: ${error.message}`)
     } finally {
       setLoading(false)
     }
@@ -63,7 +65,7 @@ export default function Players({ currentUser }) {
   const choosePhoto = async (file) => {
     setPhotoError(null)
     try {
-      const photo = await readProfilePhotoFile(file)
+      const photo = await uploadProfilePhoto(supabase, selectedPlayer.id, file)
       handleInputChange('profile_picture_url', photo)
     } catch (error) {
       setPhotoError(error.message)
@@ -125,6 +127,17 @@ export default function Players({ currentUser }) {
 
   if (loading) {
     return <p className="p-4 text-sm text-gray-600">Loading players…</p>
+  }
+
+  if (loadError) {
+    return (
+      <div className="bg-white p-4 rounded-2xl shadow space-y-3">
+        <p className="text-sm text-red-700" role="alert">{loadError}</p>
+        <button type="button" className="min-h-[44px] px-4 py-2 bg-emerald-800 text-white rounded-lg text-base" onClick={loadPlayers}>
+          Retry
+        </button>
+      </div>
+    )
   }
 
   return (
@@ -397,6 +410,29 @@ export default function Players({ currentUser }) {
                 {!selectedPlayer.contact_visible && (
                   <div className="p-3 bg-gray-50 rounded text-sm text-gray-600">
                     Contact details appear once you've been in a round together.
+                  </div>
+                )}
+
+                {isStalePhotoUrl(selectedPlayer.profile_picture_url) && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-sm text-gray-600">This profile still has an old web photo address saved.</p>
+                    <button
+                      type="button"
+                      className="min-h-[44px] px-4 py-2 border rounded-lg text-base text-red-700"
+                      onClick={async () => {
+                        setMessage(null)
+                        const { error } = await supabase.rpc('clear_stale_profile_photo', { p_player: selectedPlayer.id })
+                        if (error) {
+                          setMessage({ error: true, text: `The old photo address was not cleared: ${error.message}` })
+                          return
+                        }
+                        setMessage({ error: false, text: 'Old photo address cleared.' })
+                        await loadPlayers()
+                        setSelectedPlayer({ ...selectedPlayer, profile_picture_url: null })
+                      }}
+                    >
+                      Clear old photo address
+                    </button>
                   </div>
                 )}
 
