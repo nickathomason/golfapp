@@ -108,6 +108,15 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange, onFi
   }
 
   const setPhase = async (phase, onDone = onPhaseChange) => {
+    // Scores can change once scoring is open again, so nobody's earlier yes still counts. This
+    // phone may not have heard about every yes, so it clears them all.
+    if (phase === 'scoring') {
+      const { error } = await supabase.from('round_players').update({ score_confirmed: false }).eq('round_id', round.id)
+      if (error) {
+        setMessage(error.message)
+        return
+      }
+    }
     const { error } = await supabase.from('rounds').update({ phase }).eq('id', round.id)
     if (error) {
       setMessage(error.message)
