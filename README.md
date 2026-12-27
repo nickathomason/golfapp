@@ -17,7 +17,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Live yardages**: Front, middle and back of the green from where you stand, and how far to reach and clear each hazard, on mapped holes
 - **Weather and plays-like**: Temperature and wind for the hole. The round's manager can also allow a plays-like estimate, which the Rules of Golf do not permit, so it starts off
 - **Hole notes and pins**: A lasting note for each hole, typed or pasted in for the whole course, and today's pin shared with everyone in the round
-- **Shot tracking**: Mark your own shots with one tap and see your usual total distance for each club. Only you can see them
+- **Shot tracking**: Log the club for each shot on your own score card, or also mark each ball with GPS and see your usual total distance for each club. After the round, see which clubs you hit off the tee and how often they hit. Off until you turn it on, and only you can see them
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
@@ -35,9 +35,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `28_shot_tracking.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `29_club_logging.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, and `sql/28_shot_tracking.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 28 add course mapping, the plays-like switch, hole notes and pins, and shot tracking. Until each one is run, the app works as before and leaves that feature out.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, `sql/28_shot_tracking.sql`, and `sql/29_club_logging.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 29 add course mapping, the plays-like switch, hole notes and pins, shot tracking, and logging clubs without GPS. Until each one is run, the app works as before and leaves that feature out.
 
 **Course mappers:** only people you name can map the course and edit its notes. After running `25_course_mapping.sql`, add each one with their sign-in email:
 
@@ -180,6 +180,7 @@ golf-tracker/
 │   ├── 26_round_advice.sql               # Whether a round allows plays-like
 │   ├── 27_hole_knowledge.sql             # Hole notes and each round's pins
 │   ├── 28_shot_tracking.sql              # Each player's own shots and clubs
+│   ├── 29_club_logging.sql               # Shots logged by club, with no position
 │   └── archive/                   # Historical migration files (unused)
 ├── .github/workflows/ci.yml       # Tests and production build on each pull request
 ├── .env.example                   # Environment variables template
@@ -202,7 +203,7 @@ golf-tracker/
 - **course_mappers** - Who may map a course and edit its notes
 - **hole_knowledge** - A lasting note and the climb for each hole
 - **round_pins** - Pin position for each hole of a round
-- **shots** - Shots a player marked, readable only by that player
+- **shots** - Shots a player logged or marked, readable only by that player
 - **player_clubs** - A player's bag and typed carries, readable only by that player
 
 ## Security

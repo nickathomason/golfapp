@@ -637,7 +637,7 @@ function Rounds({ online, onSignOut }) {
                     }}
                     onReopened={() => setPhase('settle')}
                   />
-                  <RoundStats round={selected} scoresVersion={scoresVersion} />
+                  <RoundStats round={selected} scoresVersion={scoresVersion} me={me} shotQueue={shotQueue} />
                   {isHeritageCourse(selected.course) && (
                     <details className="rounded-2xl border p-3">
                       <summary className="min-h-[44px] flex items-center cursor-pointer text-base font-semibold">Scorecard</summary>

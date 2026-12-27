@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { fromLocal, yardsToMeters } from './geo'
 import { fetchAllRows } from './seasonStats'
-import { STARTER_CLUBS, bagProblem, bestReading, clubDistances, measureHole, percentile } from './shots'
+import {
+  STARTER_CLUBS, bagProblem, bestReading, clubDistances, measureHole, nextMarkTime, percentile, pickableClubs, shotName
+} from './shots'
 
 const origin = { lat: 34, lng: -84 }
 let nextId = 0
@@ -37,6 +39,38 @@ describe('shots on a hole', () => {
 
   it('flags a weak mark', () => {
     expect(measureHole([mark(0, 1), mark(100, 2, { accuracy_m: '10.10' })]).map((shot) => shot.weak)).toEqual([false, true])
+  })
+})
+
+describe('clubs logged without a position', () => {
+  const clubOnly = (club, second) => mark(0, second, { club, lat: null, lng: null, accuracy_m: null })
+
+  it('are numbered with the rest and never measured to or from', () => {
+    const shots = measureHole([mark(0, 1), clubOnly('3 wood', 2), mark(400, 3), mark(500, 4)])
+    expect(shots.map((shot) => shot.number)).toEqual([1, 2, 3, 4])
+    expect(shots.map((shot) => shot.yards && Math.round(shot.yards))).toEqual([null, null, 100, null])
+    expect(shots[1].weak).toBe(false)
+    expect(clubDistances([mark(0, 1), clubOnly('3 wood', 2)])).toEqual({})
+  })
+
+  it('go after the last shot, but before the first putt', () => {
+    const order = (marks, now) => {
+      const added = { ...clubOnly('PW', 0), id: 'new', marked_at: nextMarkTime(marks, now) }
+      return measureHole([...marks, added]).findIndex((shot) => shot.id === 'new')
+    }
+    const later = Date.UTC(2026, 4, 1, 13)
+    expect(order([], later)).toBe(0)
+    expect(order([mark(0, 1), mark(230, 2)], later)).toBe(2)
+    expect(order([mark(0, 1), mark(230, 2)], Date.UTC(2026, 4, 1, 11))).toBe(2)
+    expect(order([mark(0, 1), mark(350, 30, { club: 'Putter' }), mark(352, 40, { club: 'Putter' })], later)).toBe(1)
+    expect(order([mark(350, 30, { club: 'Putter' })], later)).toBe(0)
+  })
+
+  it('names shots and leaves the putter out of the picker', () => {
+    expect([0, 1, 2, 3, 10, 20].map(shotName)).toEqual(['Tee', '2nd', '3rd', '4th', '11th', '21st'])
+    expect(pickableClubs(null)).toHaveLength(13)
+    expect(pickableClubs([{ club: 'Putter' }])).toHaveLength(13)
+    expect(pickableClubs([{ club: 'Driver' }, { club: 'putter' }])).toEqual(['Driver'])
   })
 })
 

@@ -1,22 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { metersToYards } from '../geo'
 import { GPS_HELP, allowLocation, gps, gradeAccuracy, useGpsPosition, useLocationAllowed } from '../gpsPosition'
-import { STARTER_CLUBS, bestReading, isPutter, measureHole } from '../shots'
-import { useBag, useRoundShots } from '../useShots'
+import { STARTER_CLUBS, bestReading, hasPlace, isPutter, measureHole } from '../shots'
+import { useBag } from '../useShots'
 
-const STORAGE_KEY = 'golf.trackShots'
 const DOUBLE_TAP_MS = 3000
 const RESTART_MS = 3000
 const GIVE_UP_MS = 8000
 const UNDO_MS = 10000
-
-function readTracking() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'on'
-  } catch {
-    return false
-  }
-}
 
 // Waits for a usable reading, for as long as a player would stand over the ball
 async function takeReading() {
@@ -40,6 +31,7 @@ const place = (reading) => ({ lat: reading.lat, lng: reading.lng, accuracy_m: Ma
 
 function describe(shot) {
   const notes = []
+  if (!hasPlace(shot)) notes.push('club only, not marked')
   if (shot.after_drop) notes.push('after a drop')
   if (shot.swing === 'partial') notes.push('partial swing')
   if (shot.mishit) notes.push('mishit')
@@ -82,12 +74,92 @@ function ShotFields({ shot, clubs, hud, onChange, onClub }) {
   )
 }
 
-function Tracker({ round, playerId, hole, queue, tone, tracking, onTracking }) {
+function UnsentShots({ store, hud }) {
+  const { waiting, refused, kept } = store
+  const bad = hud ? 'text-red-200' : 'text-red-700'
+  return (
+    <>
+      {!kept && <p className={`text-sm ${bad}`} role="alert">This phone is out of storage. Keep the app open until these are sent.</p>}
+      {waiting > 0 && <p className={`text-sm ${refused ? bad : hud ? 'text-white/75' : 'text-gray-600'}`} role="status">{waiting} {waiting === 1 ? 'shot' : 'shots'} waiting to send{refused ? `: ${refused}` : ''}</p>}
+    </>
+  )
+}
+
+const CHOICES = [
+  { mode: 'clubs', label: 'Clubs only', detail: 'Tap each club on your score card.' },
+  { mode: 'gps', label: 'Clubs and distances', detail: 'Mark each ball with GPS to see how far you hit it.' }
+]
+
+// The way in to tracking, and how to change it when only clubs are logged
+function TrackingChoice({ store, mode, onMode, hud }) {
+  const [choosing, setChoosing] = useState(false)
+  const panelRef = useRef(null)
+  useEffect(() => {
+    if (choosing) panelRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [choosing])
+  const choose = (next) => {
+    if (next === 'gps') allowLocation()
+    setChoosing(false)
+    onMode(next)
+  }
+  const link = `min-h-[44px] px-1 text-base ${hud ? 'text-lime-200' : 'text-blue-700'}`
+
+  if (choosing) {
+    return (
+      <section ref={panelRef} className={`scroll-mb-24 space-y-2 p-3 ${hud ? 'hole-hud-glass rounded-3xl text-white' : 'rounded-2xl border bg-white'}`} aria-label="Track my shots">
+        <h3 className="text-base font-semibold">Track my shots</h3>
+        {CHOICES.map((choice) => (
+          <button
+            key={choice.mode}
+            type="button"
+            aria-pressed={mode === choice.mode}
+            className={`min-h-[52px] w-full rounded-xl border px-3 py-2 text-left ${
+              mode === choice.mode
+                ? hud ? 'border-lime-400 bg-white/10' : 'border-emerald-800 bg-emerald-50'
+                : hud ? 'border-white/25 bg-white/10' : 'bg-white'
+            }`}
+            onClick={() => choose(choice.mode)}
+          >
+            <span className="block text-base font-semibold">{choice.label}</span>
+            <span className={`block text-sm ${hud ? 'text-white/75' : 'text-gray-600'}`}>{choice.detail}</span>
+          </button>
+        ))}
+        <p className={`text-sm ${hud ? 'text-white/75' : 'text-gray-600'}`}>Only you can see these.</p>
+        <div className="flex justify-between">
+          <button type="button" className={link} onClick={() => setChoosing(false)}>{mode === 'off' ? 'Not now' : 'Cancel'}</button>
+          {mode !== 'off' && <button type="button" className={link} onClick={() => choose('off')}>Stop tracking</button>}
+        </div>
+      </section>
+    )
+  }
+  if (mode === 'clubs') {
+    return (
+      <section className={`px-3 py-1 ${hud ? 'hole-hud-glass rounded-2xl text-white' : 'rounded-2xl border bg-white'}`} aria-label="Shot tracking">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-base">Logging clubs on your card</p>
+          <button type="button" className={link} aria-label="Change shot tracking" onClick={() => setChoosing(true)}>Change</button>
+        </div>
+        <UnsentShots store={store} hud={hud} />
+      </section>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className={`min-h-[44px] w-full rounded-2xl text-base ${hud ? 'hole-hud-glass text-lime-200' : 'border bg-white text-blue-700'}`}
+      onClick={() => (store.clubsAlone ? setChoosing(true) : choose('gps'))}
+    >
+      Track my shots
+    </button>
+  )
+}
+
+function GpsTracker({ round, playerId, hole, store, tone, onMode }) {
   const hud = tone === 'hud'
-  const { shots, ready, save, remove, waiting, refused, kept } = useRoundShots(queue, round.id, playerId)
+  const { shots, save, remove } = store
   const { clubs: bag } = useBag(playerId)
   const allowed = useLocationAllowed()
-  const { status } = useGpsPosition(ready && tracking && allowed)
+  const { status } = useGpsPosition(allowed)
   const [marking, setMarking] = useState(false)
   const [picking, setPicking] = useState(null) // the shot whose club is being picked
   const [editing, setEditing] = useState(null)
@@ -107,8 +179,6 @@ function Tracker({ round, playerId, hole, queue, tone, tracking, onTracking }) {
     const timer = setTimeout(() => setUndo(null), UNDO_MS)
     return () => clearTimeout(timer)
   }, [undo])
-
-  if (!ready) return null
 
   const noReading = () => setMessage(GPS_HELP[gps.getState().status === 'waiting' ? '' : gps.getState().status]
     || 'No GPS reading, so nothing was saved. Step into the open and try again.')
@@ -159,27 +229,12 @@ function Tracker({ round, playerId, hole, queue, tone, tracking, onTracking }) {
   const link = `min-h-[44px] px-1 text-base ${hud ? 'text-lime-200' : 'text-blue-700'}`
   const danger = `min-h-[44px] px-1 text-base ${hud ? 'text-red-300' : 'text-red-700'}`
 
-  if (!tracking) {
-    return (
-      <button
-        type="button"
-        className={`min-h-[44px] w-full rounded-2xl text-base ${hud ? 'hole-hud-glass text-lime-200' : 'border bg-white text-blue-700'}`}
-        onClick={() => {
-          allowLocation()
-          onTracking(true)
-        }}
-      >
-        Track my shots
-      </button>
-    )
-  }
-
   return (
     <>
       <section className={hud ? 'hole-hud-glass rounded-3xl p-3 text-white' : 'rounded-2xl border bg-white p-3'} aria-label="My shots">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-semibold">My shots on hole {hole}</h3>
-          <button type="button" className={link} onClick={() => onTracking(false)}>Stop tracking</button>
+          <button type="button" className={link} onClick={() => onMode('off')}>Stop tracking</button>
         </div>
         {here.length === 0 && <p className={`text-base ${muted}`}>Tap Mark shot at your ball, before you hit it. Mark the first putt with Putter.</p>}
         <ol>
@@ -204,7 +259,7 @@ function Tracker({ round, playerId, hole, queue, tone, tracking, onTracking }) {
               </button>
               {editing === shot.id && (
                 <div className="pb-2">
-                  <ShotFields shot={shot} clubs={clubs} hud={hud} onChange={(changes) => save({ ...shot, ...changes })} onClub={(club) => save({ ...shot, club })} />
+                  <ShotFields shot={shot} clubs={clubs} hud={hud} onChange={(changes) => save({ ...shot, ...changes })} onClub={(club) => (club || hasPlace(shot)) && save({ ...shot, club })} />
                   <div className="flex flex-wrap justify-between">
                     <button type="button" className={link} onClick={() => move(shot)}>Move to where I am</button>
                     <button type="button" className={danger} onClick={() => remove(shot.id)}>Delete shot</button>
@@ -214,8 +269,7 @@ function Tracker({ round, playerId, hole, queue, tone, tracking, onTracking }) {
             </li>
           ))}
         </ol>
-        {!kept && <p className={`text-sm ${hud ? 'text-red-200' : 'text-red-700'}`} role="alert">This phone is out of storage. Keep the app open until these are sent.</p>}
-        {waiting > 0 && <p className={`text-sm ${refused ? hud ? 'text-red-200' : 'text-red-700' : muted}`} role="status">{waiting} {waiting === 1 ? 'shot' : 'shots'} waiting to send{refused ? `: ${refused}` : ''}</p>}
+        <UnsentShots store={store} hud={hud} />
       </section>
 
       {/* Room to scroll the last button clear of the bar below */}
@@ -271,17 +325,10 @@ function Tracker({ round, playerId, hole, queue, tone, tracking, onTracking }) {
   )
 }
 
-// Marks this player's own shots, on their own phone. Off until they turn it on.
-export default function ShotTracker({ queue, ...props }) {
-  const [tracking, setTracking] = useState(readTracking)
-  if (!queue) return null
-  const choose = (on) => {
-    setTracking(on)
-    try {
-      localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off')
-    } catch {
-      // Private browsing can refuse storage. The choice still holds for this visit.
-    }
-  }
-  return <Tracker {...props} queue={queue} tracking={tracking} onTracking={choose} />
+// Tracks this player's own shots, on their own phone. Off until they turn it on. Their clubs show
+// on their score card, whichever way they track.
+export default function ShotTracker({ mode, onMode, ...props }) {
+  if (!props.store.ready) return null
+  if (mode === 'gps') return <GpsTracker {...props} onMode={onMode} />
+  return <TrackingChoice store={props.store} mode={mode} onMode={onMode} hud={props.tone === 'hud'} />
 }

@@ -26,7 +26,7 @@ function statsSummary(row) {
   return parts.join(' · ')
 }
 
-export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, tone = 'light' }) {
+export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, clubs = null, tone = 'light' }) {
   const hud = tone === 'hud'
   const yards = yardsForTee(hole, player.tee)
   const summary = statsSummary(row)
@@ -101,6 +101,8 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           </p>
         </div>
       </div>
+
+      {clubs}
 
       {canEdit ? (
         <button

@@ -13,6 +13,8 @@ import { useAdvice } from '../useAdvice'
 import { useGreenies } from '../useGreenies'
 import { usePins } from '../usePins'
 import { useRoundScores } from '../useRoundScores'
+import { useRoundShots, useTracking } from '../useShots'
+import ClubLog from './ClubLog'
 import HoleHud from './HoleHud'
 import HoleInfo from './HoleInfo'
 import PlayerHoleRow from './PlayerHoleRow'
@@ -58,6 +60,9 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const greenies = useGreenies(round.id)
   const adviceAllowed = useAdvice(round)
   const { pins, setPin, refused: pinRefused } = usePins(round.id, me?.id)
+  const playing = players.some((player) => player.player_id === me?.id)
+  const shots = useRoundShots(playing ? shotQueue : null, round.id, me?.id)
+  const [trackingMode, setTrackingMode] = useTracking()
   const topRef = useRef(null)
   const holeButtons = useRef({})
 
@@ -272,6 +277,18 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
               onToggleStats={() => toggleStats(player.player_id)}
               onChange={(changes) => scores.update(player.player_id, holeNumber, changes)}
               onClear={() => scores.clear(player.player_id, holeNumber)}
+              clubs={player.player_id === me?.id && trackingMode !== 'off' && shots.ready && shots.clubsAlone && (
+                <ClubLog
+                  key={holeNumber}
+                  hole={holeNumber}
+                  scored={scores.rows[scoreKey(me.id, holeNumber)]?.strokes != null}
+                  store={shots}
+                  mode={trackingMode}
+                  round={round}
+                  playerId={me.id}
+                  tone={tone}
+                />
+              )}
               tone={tone}
             />
           )
@@ -404,8 +421,8 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     </>
   )
 
-  const shotTracker = players.some((player) => player.player_id === me?.id) && (
-    <ShotTracker queue={shotQueue} round={round} playerId={me.id} hole={holeNumber} tone={tone} />
+  const shotTracker = playing && (
+    <ShotTracker mode={trackingMode} onMode={setTrackingMode} store={shots} round={round} playerId={me.id} hole={holeNumber} tone={tone} />
   )
 
   const mapButton = onMap && (

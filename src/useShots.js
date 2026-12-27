@@ -38,21 +38,55 @@ export function useShotQueue(playerId) {
   return queue
 }
 
+const TRACKING_KEY = 'golf.trackShots'
+
+// How this phone tracks its player's shots: 'off', 'clubs', or 'gps' to mark each ball as well
+export function useTracking() {
+  const [mode, setMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(TRACKING_KEY)
+      return saved === 'on' ? 'gps' : saved === 'clubs' ? 'clubs' : 'off'
+    } catch {
+      return 'off'
+    }
+  })
+  const choose = (next) => {
+    setMode(next)
+    try {
+      localStorage.setItem(TRACKING_KEY, next === 'gps' ? 'on' : next)
+    } catch {
+      // Private browsing can refuse storage. The choice still holds for this visit.
+    }
+  }
+  return [mode, choose]
+}
+
+const NOTHING_UNSENT = { rows: {}, waiting: 0, refused: null, kept: true }
+const NO_QUEUE = { subscribe: () => () => {}, getSnapshot: () => NOTHING_UNSENT }
+
 // This player's shots in one round. ready is false until they load, which also covers a
-// database that does not have shots yet.
+// database that does not have shots yet. clubsAlone says whether it takes a shot with no position.
+// Without a queue there is no player to load shots for.
 export function useRoundShots(queue, roundId, playerId) {
   const [loaded, setLoaded] = useState([])
   const [ready, setReady] = useState(false)
-  const unsent = useSyncExternalStore(queue.subscribe, queue.getSnapshot)
+  const [clubsAlone, setClubsAlone] = useState(false)
+  const { subscribe, getSnapshot } = queue || NO_QUEUE
+  const unsent = useSyncExternalStore(subscribe, getSnapshot)
 
   useEffect(() => {
+    if (!queue) return undefined
     let cancelled = false
     let done = false
     const load = async () => {
       if (done) return
-      const { data, error } = await supabase.from('shots').select('*').eq('round_id', roundId).eq('player_id', playerId)
-      if (cancelled || error) return
+      const [{ data, error }, applied] = await Promise.all([
+        supabase.from('shots').select('*').eq('round_id', roundId).eq('player_id', playerId),
+        supabase.from('schema_migrations').select('filename').eq('filename', '29_club_logging.sql')
+      ])
+      if (cancelled || done || error) return
       done = true
+      setClubsAlone(Boolean(applied.data?.length))
       // Anything sent while this was on its way is already in the list
       setLoaded((current) => [...data.filter((row) => !current.some((entry) => entry.id === row.id)), ...current])
       setReady(true)
@@ -77,7 +111,7 @@ export function useRoundShots(queue, roundId, playerId) {
     queue.put(row.id, { ...row, updated_at: new Date().toISOString() })
   }, [queue])
   const remove = useCallback((id) => queue.put(id, null), [queue])
-  return { shots, ready, save, remove, waiting: unsent.waiting, refused: unsent.refused, kept: unsent.kept }
+  return { shots, ready, clubsAlone, save, remove, waiting: unsent.waiting, refused: unsent.refused, kept: unsent.kept }
 }
 
 const bagKey = (playerId) => `golf.bag.${playerId}`
