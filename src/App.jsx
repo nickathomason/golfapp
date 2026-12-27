@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
 import Season from './components/Season'
@@ -8,7 +8,10 @@ import RoundSetup from './components/RoundSetup'
 import HoleScoring from './components/HoleScoring'
 import MapCourse from './components/MapCourse'
 import ScoreConfirm from './components/ScoreConfirm'
-import RoundsHome from './components/RoundsHome'
+import Home from './components/Home'
+import PastRounds from './components/PastRounds'
+import PhotoScreen from './components/PhotoScreen'
+import { AuthField, AuthScreen, authButton, authLink } from './components/AuthScreen'
 import RoundStats from './components/RoundStats'
 import Ledger from './components/Ledger'
 import SettleUp from './components/SettleUp'
@@ -36,10 +39,10 @@ function useOnline() {
 }
 
 function useSession() {
-  const [session, setSession] = useState(null)
+  const [session, setSession] = useState(undefined) // undefined until the saved sign-in has been read
   const [resettingPassword, setResettingPassword] = useState(openedFromResetLink)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    supabase.auth.getSession().then(({ data }) => setSession(data.session), () => setSession(null))
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (event === 'PASSWORD_RECOVERY') setResettingPassword(true)
@@ -68,37 +71,14 @@ function SetPasswordView({ onDone }) {
   }
 
   return (
-    <div className="min-h-screen grid place-items-center p-4 sm:p-6">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow p-6 space-y-4">
-        <h1 className="text-2xl font-bold">Set a new password</h1>
-        {message && <p className="text-sm text-gray-700" role="alert">{message}</p>}
-        <form onSubmit={save} className="space-y-3">
-          <input
-            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-            type="password"
-            placeholder="New password"
-            aria-label="New password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-            autoComplete="new-password"
-          />
-          <input
-            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-            type="password"
-            placeholder="Confirm new password"
-            aria-label="Confirm new password"
-            value={confirmPassword}
-            onChange={e => setConfirmPassword(e.target.value)}
-            required
-            autoComplete="new-password"
-          />
-          <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
-            {loading ? 'Saving…' : 'Save password'}
-          </button>
-        </form>
-      </div>
-    </div>
+    <AuthScreen title="Set a new password">
+      {message && <p className="text-base text-red-700" role="alert">{message}</p>}
+      <form onSubmit={save} className="space-y-4">
+        <AuthField label="New password" type="password" value={password} onChange={setPassword} autoComplete="new-password" />
+        <AuthField label="Confirm new password" type="password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+        <button type="submit" disabled={loading} className={authButton}>{loading ? 'Saving…' : 'Save password'}</button>
+      </form>
+    </AuthScreen>
   )
 }
 
@@ -131,86 +111,38 @@ function AuthView() {
     }
   }
 
+  const showForgot = (show) => {
+    setForgotPassword(show)
+    setForgotSent(false)
+    setMessage(null)
+  }
+
   if (forgotPassword) {
     return (
-      <div className="min-h-screen grid place-items-center p-4 sm:p-6">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow p-6 space-y-4">
-          <h1 className="text-2xl font-bold">Reset password</h1>
-          {forgotSent ? (
-            <>
-              <p className="text-gray-700">{message}</p>
-              <button
-                type="button"
-                onClick={() => { setForgotPassword(false); setForgotSent(false); setMessage(null) }}
-                className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-base"
-              >
-                Back to sign in
-              </button>
-            </>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              {message && <p className="text-sm text-gray-700" role="alert">{message}</p>}
-              <input
-                className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
-              <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
-                {loading ? 'Sending…' : 'Send reset link'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setForgotPassword(false)}
-                className="w-full min-h-[44px] border rounded-lg px-3 py-2 text-base"
-              >
-                Back to sign in
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
+      <AuthScreen title="Reset password">
+        {message && <p className={`text-base ${forgotSent ? 'text-gray-700' : 'text-red-700'}`} role={forgotSent ? 'status' : 'alert'}>{message}</p>}
+        {!forgotSent && (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <AuthField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
+            <button type="submit" disabled={loading} className={authButton}>{loading ? 'Sending…' : 'Send reset link'}</button>
+          </form>
+        )}
+        <button type="button" onClick={() => showForgot(false)} className={authLink}>Back to sign in</button>
+      </AuthScreen>
     )
   }
 
   return (
-    <div className="min-h-screen grid place-items-center p-4 sm:p-6">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow p-6 space-y-4">
-        <h1 className="text-2xl font-bold">Golf Group Tracker</h1>
-        {message && <p className="text-sm text-gray-700" role="alert">{message}</p>}
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-            type="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-          />
-          <input
-            className="w-full border rounded-lg px-3 py-2 min-h-[44px] text-base"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-          />
-          <button type="submit" disabled={loading} className="w-full bg-emerald-800 text-white rounded-lg px-3 py-2 min-h-[44px] text-base disabled:opacity-50">
-            {loading ? 'Please wait…' : 'Sign in'}
-          </button>
-        </form>
-        <div className="flex flex-col gap-2 text-center text-sm">
-          <button type="button" onClick={() => { setForgotPassword(true); setMessage(null) }} className="text-gray-600 hover:text-gray-800 min-h-[44px] flex items-center justify-center">
-            Forgot password?
-          </button>
-        </div>
-      </div>
-    </div>
+    <AuthScreen title="Golf Group Tracker">
+      {message && <p className="text-base text-red-700" role="alert">{message}</p>}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <AuthField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
+        <AuthField label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <button type="submit" disabled={loading} className={authButton}>{loading ? 'Please wait…' : 'Sign in'}</button>
+      </form>
+      <button type="button" onClick={() => showForgot(true)} className={authLink}>Forgot password?</button>
+      <p className="text-center text-sm text-gray-600">Need an account? Ask Nick to add you.</p>
+    </AuthScreen>
   )
 }
 
@@ -317,7 +249,7 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
   )
 }
 
-function Rounds({ online, onSignOut }) {
+function Rounds({ online, onSignOut, onPhotoHome }) {
   const [rounds, setRounds] = useState(null)
   const [selected, setSelected] = useState(null)
   const [me, setMe] = useState(null)
@@ -326,6 +258,8 @@ function Rounds({ online, onSignOut }) {
   const [scoresVersion, setScoresVersion] = useState(0)
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
   const [settingUp, setSettingUp] = useState(false)
+  const [pastRounds, setPastRounds] = useState(false) // the list behind See past rounds
+  const [seasonFilter, setSeasonFilter] = useState('all')
   const [hudFailed, setHudFailed] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -421,6 +355,24 @@ function Rounds({ online, onSignOut }) {
   )
   const hudScoring = heritageScoring && !hudFailed && !mapping && currentView === 'rounds'
 
+  // The photo fills the screen, so the page around it gives up its margins
+  const photoHome = currentView === 'rounds' && !loadError && !mapping && !settingUp && !selected && !pastRounds
+  useLayoutEffect(() => {
+    onPhotoHome(photoHome)
+  }, [photoHome, onPhotoHome])
+
+  // From another tab, Home goes back to what was open. Tapped again, it goes all the way home.
+  const changeTab = (view) => {
+    if (view === 'rounds' && currentView === 'rounds') {
+      if (settingUp || showAdmin || mapping) return // a stray tap must not lose what is being filled in
+      setSelected(null)
+      setPastRounds(false)
+    }
+    setSeasonFilter('all')
+    setCurrentView(view)
+    window.scrollTo(0, 0)
+  }
+
   const openMapAt = course.isMapper && heritageScoring ? (hole) => setMapping({ hole }) : null
 
   const setPhase = (phase) => {
@@ -431,7 +383,7 @@ function Rounds({ online, onSignOut }) {
   return (
     <div className="space-y-4">
       {/* Summary View */}
-      {currentView === 'summary' && <Season me={me} />}
+      {currentView === 'summary' && <Season me={me} initialFilter={seasonFilter} />}
 
       {/* Players View */}
       {currentView === 'players' && <Players currentUser={me} shotQueue={shotQueue} />}
@@ -455,13 +407,13 @@ function Rounds({ online, onSignOut }) {
               </button>
             </div>
           ) : !me || !rounds ? (
-            <div className="p-4 bg-white rounded-2xl shadow text-sm text-gray-600">Loading rounds…</div>
+            <PhotoScreen><p className="home-greeting text-lg text-emerald-950" role="status">Loading…</p></PhotoScreen>
           ) : mapping ? (
             <MapCourse
               course={course}
               playerId={me.id}
               startHole={mapping.hole}
-              backLabel={selected ? 'Scoring' : 'Rounds'}
+              backLabel={selected ? 'Scoring' : pastRounds ? 'Rounds' : 'Home'}
               onBack={(hole) => {
                 setScoringHole(hole || mapping.hole)
                 setMapping(null)
@@ -479,14 +431,27 @@ function Rounds({ online, onSignOut }) {
                 }}
               />
             </div>
-          ) : !selected ? (
-            <RoundsHome
+          ) : !selected && pastRounds ? (
+            <PastRounds
               rounds={rounds}
               me={me}
               onOpen={openRound}
-              onStart={() => setSettingUp(true)}
+              onBack={() => setPastRounds(false)}
               onMap={course.isMapper ? () => setMapping({ hole: null }) : null}
-              installCard={suggestInstall && <InstallCard install={install} />}
+            />
+          ) : !selected ? (
+            <Home
+              rounds={rounds}
+              me={me}
+              install={install}
+              suggestInstall={suggestInstall}
+              onOpen={openRound}
+              onStart={() => setSettingUp(true)}
+              onPastRounds={() => setPastRounds(true)}
+              onSeason={() => {
+                setSeasonFilter('ytd')
+                setCurrentView('summary')
+              }}
             />
           ) : hudScoring ? (
             <HoleScoring
@@ -513,7 +478,7 @@ function Rounds({ online, onSignOut }) {
                   onClick={() => setSelected(null)}
                   className="min-h-[44px] shrink-0 pr-2 text-base text-blue-700"
                 >
-                  ‹ Rounds
+                  {pastRounds ? '‹ Rounds' : '‹ Home'}
                 </button>
                 <h2 className="flex-1 min-w-0 truncate text-base font-bold text-center">
                   {selected.course || 'Round'} · {formatRoundDate(selected.played_on)}
@@ -619,8 +584,8 @@ function Rounds({ online, onSignOut }) {
         </div>
       )}
 
-      {/* Kept off the round and setup screens, where it is never what someone is looking for */}
-      {!(currentView === 'rounds' && (selected || settingUp || mapping)) && (
+      {/* Kept off the home, round and setup screens, where it is never what someone is looking for */}
+      {!photoHome && !(currentView === 'rounds' && (selected || settingUp || mapping)) && (
         <div className="max-w-2xl mx-auto space-y-4">
           <p className="text-sm text-gray-600 text-center">
             {me ? `Signed in as ${me.display_name}. ` : ''}
@@ -651,7 +616,7 @@ function Rounds({ online, onSignOut }) {
         </div>
       )}
 
-      <TabBar current={currentView} onChange={setCurrentView} tone={hudScoring ? 'hud' : 'light'} />
+      <TabBar current={currentView} onChange={changeTab} tone={hudScoring || photoHome ? 'hud' : 'light'} />
     </div>
   )
 }
@@ -660,6 +625,7 @@ export default function App(){
   const { session, resettingPassword, finishReset } = useSession()
   const online = useOnline()
   const [updateReady, setUpdateReady] = useState(false)
+  const [photoHome, setPhotoHome] = useState(true)
   useEffect(() => {
     const show = () => setUpdateReady(true)
     window.addEventListener('golf-update-ready', show)
@@ -688,14 +654,20 @@ export default function App(){
       </button>
     </p>
   )
+  if (session === undefined) {
+    return <div className="relative h-screen"><PhotoScreen><p className="home-greeting text-lg text-emerald-950" role="status">Loading…</p></PhotoScreen></div>
+  }
   if (!session) return <>{offlineBanner}{updateBanner}<AuthView /></>
   if (resettingPassword) return <>{offlineBanner}{updateBanner}<SetPasswordView onDone={finishReset} /></>
   return (
-    <div className="min-h-screen bg-gray-50 pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+    <div className={photoHome
+      ? 'photo-page flex flex-col bg-emerald-950 pb-[calc(3.5rem+env(safe-area-inset-bottom))]'
+      : 'min-h-screen bg-gray-50 pb-[calc(4.5rem+env(safe-area-inset-bottom))]'}
+    >
       {offlineBanner}
       {updateBanner}
-      <main className="px-3 py-3 sm:p-4 max-w-5xl mx-auto">
-        <Rounds online={online} onSignOut={signOut} />
+      <main className={photoHome ? 'relative flex-1' : 'px-3 py-3 sm:p-4 max-w-5xl mx-auto'}>
+        <Rounds online={online} onSignOut={signOut} onPhotoHome={setPhotoHome} />
       </main>
     </div>
   )

@@ -26,7 +26,8 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Who pays whom**: Settle-up turns the bets into a short list of payments, such as Bob pays Carl $20
 - **Past rounds**: Each round in the list shows your score, who won the most, and what you won or lost
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
-- **Install help**: The Rounds screen offers an Install button on Android and the Add to Home Screen steps on iPhone. Not now hides it for 30 days; the Install app link beside Sign out always brings it back
+- **Home screen**: Your last result, this calendar year's money, and one button to start or resume a round. Past rounds are one tap away
+- **Install help**: The Home screen's Install app link gives an Install button on Android and the Add to Home Screen steps on iPhone. Not now hides it for 30 days; the Install app link beside Sign out always brings it back
 - **Points & Payouts**: Automatic points calculation and payout distribution
 - **Ledger System**: Complete transaction history with player totals
 
@@ -142,7 +143,7 @@ The `dist/` folder can be deployed to any static hosting service:
 The deployed site must use HTTPS.
 
 - **iPhone:** open it in Safari, tap Share (on recent versions, tap ••• by the address first), scroll down to Add to Home Screen, then tap Add. The installed app asks you to sign in again the first time.
-- **Android:** open it in Chrome and tap Install on the Rounds screen, or tap the menu, then Add to Home screen or Install app
+- **Android:** open it in Chrome and tap Install app on the Home screen, or tap the menu, then Add to Home screen or Install app
 
 The installed app opens without a signal, but loading a round needs a connection. Keep the app open during a round: yardages, notes, pins, shots and scores then carry on through dead spots, and anything unsent goes when the signal returns.
 

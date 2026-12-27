@@ -443,7 +443,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
                 type="button"
                 onClick={onBack}
                 className="hole-hud-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl leading-none"
-                aria-label="Back to rounds"
+                aria-label="Leave scoring"
               >
                 ‹
               </button>
