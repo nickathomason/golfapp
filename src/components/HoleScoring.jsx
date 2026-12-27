@@ -39,10 +39,10 @@ function readStatsOpen() {
   }
 }
 
-export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true }) {
+export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
-  const [holeNumber, setHoleNumber] = useState(null)
+  const [holeNumber, setHoleNumber] = useState(startHole)
   const [message, setMessage] = useState(null)
   const [statsOpen, setStatsOpen] = useState(readStatsOpen)
   const [confirmingFinish, setConfirmingFinish] = useState(false)
@@ -375,6 +375,16 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     </nav>
   )
 
+  const mapButton = onMap && (
+    <button
+      type="button"
+      className={`min-h-[44px] w-full rounded-lg text-base ${hud ? 'hole-hud-glass' : 'border text-blue-700'}`}
+      onClick={() => onMap(holeNumber)}
+    >
+      Map hole {holeNumber}
+    </button>
+  )
+
   if (hud) {
     return (
       <HoleHud
@@ -441,6 +451,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
 
           {holeJump}
           {scoringBody}
+          {mapButton}
         </section>
       </HoleHud>
     )
@@ -463,6 +474,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
       <RoundLeaderboard board={leaderboard} />
       {holeJump}
       {scoringBody}
+      {mapButton}
     </section>
   )
 }

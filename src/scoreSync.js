@@ -61,7 +61,11 @@ export function isNetworkError(message) {
 // Scores that have not reached Supabase, kept on the phone so closing the app
 // with no signal does not lose them. A value of null is a cleared score.
 export function createPendingStore(storage, roundId) {
-  const storageKey = `golf.unsentScores.${roundId}`
+  return createPendingRows(storage, `golf.unsentScores.${roundId}`)
+}
+
+// The same for anything saved by key. set() says whether the phone kept it.
+export function createPendingRows(storage, storageKey) {
   let pending = {}
   try {
     const parsed = JSON.parse(storage.getItem(storageKey) || '{}')
@@ -74,8 +78,10 @@ export function createPendingStore(storage, roundId) {
     try {
       if (Object.keys(pending).length === 0) storage.removeItem(storageKey)
       else storage.setItem(storageKey, JSON.stringify(pending))
+      return true
     } catch {
-      // Private browsing or a full phone: the scores stay in memory while the screen is open.
+      // Private browsing or a full phone: the rows stay in memory while the screen is open.
+      return false
     }
   }
 
@@ -83,7 +89,7 @@ export function createPendingStore(storage, roundId) {
     all: () => ({ ...pending }),
     set(key, row) {
       pending = { ...pending, [key]: row }
-      write()
+      return write()
     },
     remove(key) {
       if (!(key in pending)) return
