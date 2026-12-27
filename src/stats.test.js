@@ -45,7 +45,18 @@ describe('roundStats', () => {
       score('ron', 2, { first_putt_feet: 25 }),
       score('ron', 3)
     ])
-    expect(ron.firstPutt).toEqual({ holes: 2, averageFeet: 17.5 })
+    expect(ron.firstPutt).toEqual({ holes: 2, averageFeet: 17.5, gimmes: 0 })
+  })
+
+  it('counts gimmes apart from the first putt average', () => {
+    const [ron, nick] = roundStats(PLAYERS, [
+      score('ron', 1, { first_putt_feet: 20 }),
+      score('ron', 2, { first_putt_feet: 0 }),
+      score('nick', 1, { first_putt_feet: 0 })
+    ])
+    expect(ron.firstPutt).toEqual({ holes: 1, averageFeet: 20, gimmes: 1 })
+    expect(nick.firstPutt).toEqual({ holes: 0, averageFeet: null, gimmes: 1 })
+    expect(nick.hasAny).toBe(true)
   })
 
   it('lists notes in hole order', () => {

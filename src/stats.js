@@ -18,6 +18,8 @@ export function roundStats(players, rows) {
     const putts = mine.filter((row) => row.putts != null).map((row) => Number(row.putts))
     const teeShots = mine.filter((row) => row.drive_result).map((row) => row.drive_result)
     const firstPutts = mine.filter((row) => row.first_putt_feet != null).map((row) => Number(row.first_putt_feet))
+    // A gimme is saved as 0. It is counted on its own, so it doesn't pull the average down.
+    const measured = firstPutts.filter((feet) => feet > 0)
     const notes = mine
       .filter((row) => row.note && row.note.trim())
       .map((row) => ({ hole: row.hole, note: row.note.trim() }))
@@ -47,7 +49,7 @@ export function roundStats(players, rows) {
         hit: teeShots.filter((shot) => shot === HIT).length,
         misses
       },
-      firstPutt: { holes: firstPutts.length, averageFeet: average(firstPutts) },
+      firstPutt: { holes: measured.length, averageFeet: average(measured), gimmes: firstPutts.length - measured.length },
       notes,
       shotCounts,
       hasAny: putts.length + teeShots.length + firstPutts.length + notes.length + shotCounts.length > 0

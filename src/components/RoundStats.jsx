@@ -78,8 +78,14 @@ export default function RoundStats({ round, scoresVersion = 0 }) {
                 <StatLine
                   label="First putt"
                   value={`${oneDecimal(entry.firstPutt.averageFeet)} ft on average`}
-                  detail={`Measured on ${count(entry.firstPutt.holes, 'hole', 'holes')}`}
+                  detail={[
+                    `Measured on ${count(entry.firstPutt.holes, 'hole', 'holes')}`,
+                    entry.firstPutt.gimmes > 0 && count(entry.firstPutt.gimmes, 'gimme', 'gimmes')
+                  ].filter(Boolean).join(' · ')}
                 />
+              )}
+              {entry.firstPutt.holes === 0 && entry.firstPutt.gimmes > 0 && (
+                <StatLine label="First putt" value={count(entry.firstPutt.gimmes, 'gimme', 'gimmes')} />
               )}
               {entry.shotCounts.length > 0 && (
                 <StatLine
