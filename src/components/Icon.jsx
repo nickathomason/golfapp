@@ -2,14 +2,6 @@
 const ICONS = {
   plus: ['M12 5v14', 'M5 12h14'],
   minus: ['M5 12h14'],
-  check: ['M5 12.5l4.5 4.5L19 7.5'],
-  cross: ['M7 7l10 10', 'M17 7L7 17'],
-  up: ['M12 20V4', 'M6 10l6-6 6 6'],
-  down: ['M12 4v16', 'M6 14l6 6 6-6'],
-  left: ['M20 12H4', 'M10 6l-6 6 6 6'],
-  right: ['M4 12h16', 'M14 6l6 6-6 6'],
-  farLeft: ['M21 12H3', 'M9 6l-6 6 6 6', 'M16 6l-6 6 6 6'],
-  farRight: ['M3 12h18', 'M15 6l6 6-6 6', 'M8 6l6 6-6 6'],
   // A bunker from above, with sand in it
   fairway_bunker: [
     'M2.5 13.5C2.5 9 6 6.5 10 7c2 .3 3.3 1 5.3.8C19 7.5 21.5 9.8 21.5 13c0 3.8-4 5.5-9 5.5s-10-1-10-5Z',
