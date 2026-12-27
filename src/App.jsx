@@ -19,6 +19,7 @@ import { formatMoney } from './money'
 import { findActiveRound, formatRoundDate } from './rounds'
 import { useCourseMap } from './useCourseMap'
 import { useInstall } from './useInstall'
+import { useShotQueue } from './useShots'
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -401,6 +402,7 @@ function Rounds({ online, onSignOut }) {
   const [mapping, setMapping] = useState(null) // { hole }, with no hole for the list of all 18
   const [scoringHole, setScoringHole] = useState(null) // where scoring picks up after mapping
   const course = useCourseMap(me, online)
+  const shotQueue = useShotQueue(me?.id)
   const install = useInstall()
   const suggestInstall = !installOpen && !install.dismissed && !['installed', 'none'].includes(install.state)
 
@@ -498,7 +500,7 @@ function Rounds({ online, onSignOut }) {
       {currentView === 'summary' && <Season me={me} />}
 
       {/* Players View */}
-      {currentView === 'players' && <Players currentUser={me} />}
+      {currentView === 'players' && <Players currentUser={me} shotQueue={shotQueue} />}
 
       {/* Rounds View: one thing at a time, so a phone never has to scroll past a list to reach the round */}
       {currentView === 'rounds' && (
@@ -565,6 +567,7 @@ function Rounds({ online, onSignOut }) {
               startHole={scoringHole}
               courseFeatures={course.features}
               holeNotes={course.notes}
+              shotQueue={shotQueue}
               onMap={openMapAt}
             />
           ) : (
@@ -609,6 +612,7 @@ function Rounds({ online, onSignOut }) {
                   startHole={scoringHole}
                   courseFeatures={course.features}
                   holeNotes={course.notes}
+                  shotQueue={shotQueue}
                   onMap={openMapAt}
                 />
               ) : selected.phase === 'confirm' ? (

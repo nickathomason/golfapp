@@ -17,6 +17,7 @@ import HoleHud from './HoleHud'
 import HoleInfo from './HoleInfo'
 import PlayerHoleRow from './PlayerHoleRow'
 import RoundLeaderboard from './RoundLeaderboard'
+import ShotTracker from './ShotTracker'
 import Yardages from './Yardages'
 
 const NO_FEATURES = []
@@ -44,7 +45,7 @@ function readStatsOpen() {
   }
 }
 
-export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES, holeNotes = {} }) {
+export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES, holeNotes = {}, shotQueue = null }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
   const [holeNumber, setHoleNumber] = useState(startHole)
@@ -403,6 +404,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     </>
   )
 
+  const shotTracker = players.some((player) => player.player_id === me?.id) && (
+    <ShotTracker queue={shotQueue} round={round} playerId={me.id} hole={holeNumber} tone={tone} />
+  )
+
   const mapButton = onMap && (
     <button
       type="button"
@@ -481,6 +486,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
           {holeJump}
           {scoringBody}
           {mapButton}
+          {shotTracker}
         </section>
       </HoleHud>
     )
@@ -505,6 +511,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
       {holeJump}
       {scoringBody}
       {mapButton}
+      {shotTracker}
     </section>
   )
 }

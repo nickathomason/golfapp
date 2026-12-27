@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { isStalePhotoUrl, uploadProfilePhoto } from '../profilePhotos'
 import PlayerAvatar from './PlayerAvatar'
+import MyClubs from './MyClubs'
 import PlayerStats from './PlayerStats'
 
-export default function Players({ currentUser }) {
+export default function Players({ currentUser, shotQueue }) {
   const [players, setPlayers] = useState([])
   const [selectedPlayer, setSelectedPlayer] = useState(null)
   const [editMode, setEditMode] = useState(false)
@@ -454,6 +455,7 @@ export default function Players({ currentUser }) {
               name={selectedPlayer.display_name}
               isMe={currentUser?.id === selectedPlayer.id}
             />
+            {shotQueue && currentUser?.id === selectedPlayer.id && <MyClubs playerId={currentUser.id} queue={shotQueue} />}
           </div>
         )}
       </div>

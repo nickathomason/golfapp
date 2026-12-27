@@ -190,6 +190,9 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
                   </div>
                 </div>
                 {player.team == null && <p className="text-sm text-amber-800">Pick a team for {name}.</p>}
+                {removing === player.player_id && (
+                  <p className="text-sm text-red-700" role="alert">Removing {name} also deletes any shots they tracked in this round.</p>
+                )}
                 <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                   <label className="block text-sm font-medium">
                     Tee
