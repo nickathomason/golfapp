@@ -22,6 +22,8 @@ import {
 } from '../trace'
 import { useWakeLock } from '../useWakeLock'
 import HoleSketch from './HoleSketch'
+import ImportNotes from './ImportNotes'
+import NoteEditor from './NoteEditor'
 
 const SAVE_TRACE_MS = 5000
 const card = 'p-4 bg-white rounded-2xl shadow space-y-3'
@@ -216,7 +218,7 @@ function SavedItem({ feature, naming, busy, onNaming, onRename, onDelete, onRedo
   )
 }
 
-function MapHole({ hole, course, resume, onHole, onChecklist }) {
+function MapHole({ hole, course, playerId, noteDrafts, resume, onHole, onChecklist }) {
   const { features } = course
   const position = useGpsPosition(true)
   // What is being done: { step: 'tees' | 'confirm' | 'capture' | 'trace', kind, ... }
@@ -410,15 +412,20 @@ function MapHole({ hole, course, resume, onHole, onChecklist }) {
         </div>
       )}
 
+      {!busy && course.notesReady && <NoteEditor course={course} hole={hole} playerId={playerId} drafts={noteDrafts} />}
+
       <button type="button" className={`w-full ${link}`} disabled={busy} onClick={onChecklist}>All 18 holes</button>
     </div>
   )
 }
 
-export default function MapCourse({ course, startHole, backLabel, onBack }) {
+export default function MapCourse({ course, playerId, startHole, backLabel, onBack }) {
   const [unfinished, setUnfinished] = useState(() => readUnfinishedTrace(localStorage, course.courseId))
   const [hole, setHole] = useState(startHole)
   const [resume, setResume] = useState(null)
+  const draftsRef = useRef({})
+  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState(null)
   const { waiting, refused, retry } = course.unsent
 
   // Opening this screen was a tap, so the phone may ask for location now
@@ -426,7 +433,9 @@ export default function MapCourse({ course, startHole, backLabel, onBack }) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <button type="button" className="min-h-[44px] text-base text-blue-700" onClick={() => onBack(hole)}>‹ {backLabel}</button>
+      <button type="button" className="min-h-[44px] text-base text-blue-700" onClick={() => (importing ? setImporting(false) : onBack(hole))}>
+        ‹ {importing ? 'All 18 holes' : backLabel}
+      </button>
 
       {course.phoneFull && (
         <p className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">
@@ -468,11 +477,22 @@ export default function MapCourse({ course, startHole, backLabel, onBack }) {
             Throw it away
           </button>
         </div>
+      ) : importing ? (
+        <ImportNotes
+          course={course}
+          playerId={playerId}
+          onDone={(text) => {
+            setNotice(text)
+            setImporting(false)
+          }}
+        />
       ) : hole ? (
         <MapHole
           key={hole}
           hole={hole}
           course={course}
+          playerId={playerId}
+          noteDrafts={draftsRef.current}
           resume={resume}
           onHole={(next) => { setResume(null); setHole(next) }}
           onChecklist={() => { setResume(null); setHole(null) }}
@@ -480,6 +500,10 @@ export default function MapCourse({ course, startHole, backLabel, onBack }) {
       ) : (
         <div className={card}>
           <h2 className="text-xl font-bold">Map the course</h2>
+          {notice && <p className="text-base text-emerald-800" role="status">{notice}</p>}
+          {course.notesReady && (
+            <button type="button" className={plain} onClick={() => { setNotice(null); setImporting(true) }}>Import notes</button>
+          )}
           <ul>
             {HERITAGE_HOLES.map((row) => {
               const { mapped, missing } = holeChecklist(course.features, row.hole)

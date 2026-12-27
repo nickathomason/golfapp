@@ -11,8 +11,10 @@ import { playerProgress, scoreKey } from '../scoring'
 import { isNetworkError } from '../scoreSync'
 import { useAdvice } from '../useAdvice'
 import { useGreenies } from '../useGreenies'
+import { usePins } from '../usePins'
 import { useRoundScores } from '../useRoundScores'
 import HoleHud from './HoleHud'
+import HoleInfo from './HoleInfo'
 import PlayerHoleRow from './PlayerHoleRow'
 import RoundLeaderboard from './RoundLeaderboard'
 import Yardages from './Yardages'
@@ -42,7 +44,7 @@ function readStatsOpen() {
   }
 }
 
-export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES }) {
+export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES, holeNotes = {} }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
   const [holeNumber, setHoleNumber] = useState(startHole)
@@ -54,6 +56,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const scores = useRoundScores(round.id)
   const greenies = useGreenies(round.id)
   const adviceAllowed = useAdvice(round)
+  const { pins, setPin, refused: pinRefused } = usePins(round.id, me?.id)
   const topRef = useRef(null)
   const holeButtons = useRef({})
 
@@ -386,7 +389,18 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   )
 
   const yardages = isHeritageCourse(round.course) && (
-    <Yardages features={courseFeatures} hole={holeNumber} tone={tone} adviceAllowed={adviceAllowed === true} />
+    <>
+      <Yardages
+        features={courseFeatures}
+        hole={holeNumber}
+        par={hole.par}
+        pin={pins?.[holeNumber]}
+        elevationFeet={holeNotes[holeNumber]?.elevation_change_ft || 0}
+        tone={tone}
+        adviceAllowed={adviceAllowed === true}
+      />
+      <HoleInfo key={holeNumber} hole={holeNumber} note={holeNotes[holeNumber]} pins={pins} onPin={setPin} refused={pinRefused} tone={tone} />
+    </>
   )
 
   const mapButton = onMap && (

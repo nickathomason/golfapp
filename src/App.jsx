@@ -523,6 +523,7 @@ function Rounds({ online, onSignOut }) {
           ) : mapping ? (
             <MapCourse
               course={course}
+              playerId={me.id}
               startHole={mapping.hole}
               backLabel={selected ? 'Scoring' : 'Rounds'}
               onBack={(hole) => {
@@ -563,6 +564,7 @@ function Rounds({ online, onSignOut }) {
               onHudChange={handleHudChange}
               startHole={scoringHole}
               courseFeatures={course.features}
+              holeNotes={course.notes}
               onMap={openMapAt}
             />
           ) : (
@@ -606,6 +608,7 @@ function Rounds({ online, onSignOut }) {
                   allowHud={false}
                   startHole={scoringHole}
                   courseFeatures={course.features}
+                  holeNotes={course.notes}
                   onMap={openMapAt}
                 />
               ) : selected.phase === 'confirm' ? (

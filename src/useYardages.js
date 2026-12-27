@@ -68,6 +68,7 @@ export function useYardages(features, holeNumber) {
   return {
     mapped,
     greenPoint,
+    holeFeatures,
     running,
     status,
     view,

@@ -1,16 +1,21 @@
-import { metersToYards } from '../geo'
+import { distanceYards, metersToYards } from '../geo'
 import { GPS_HELP, gps, gradeAccuracy } from '../gpsPosition'
 import { hazardText, showYards } from '../holeGeometry'
 import { MIN_PLAYS_LIKE_YARDS, playsLike, playsLikeReason, windAlong, windWords } from '../playsLike'
 import { useWeather } from '../weather'
 import { useYardages } from '../useYardages'
 
-function Distance({ label, yards, weak, main, hud }) {
+const ON_TEE_YARDS = 30
+
+function Distance({ label, yards, weak, main, pinned, hud }) {
   if (yards == null) return null
+  const highlight = pinned ? (hud ? 'text-lime-300' : 'text-emerald-700') : ''
   return (
     <div className="min-w-0 text-center">
-      <p className={`text-sm font-medium ${hud ? 'text-white/80' : 'text-gray-600'}`}>{weak ? `${label}, about` : label}</p>
-      <p className={`font-bold leading-none tabular-nums ${main ? 'text-6xl' : 'text-3xl'}`}>{showYards(yards, weak)}</p>
+      <p className={`text-sm font-medium ${highlight || (hud ? 'text-white/80' : 'text-gray-600')}`}>
+        {pinned ? `${label} pin` : label}{weak ? ', about' : ''}
+      </p>
+      <p className={`font-bold leading-none tabular-nums ${main ? 'text-6xl' : 'text-3xl'} ${highlight}`}>{showYards(yards, weak)}</p>
     </div>
   )
 }
@@ -40,7 +45,7 @@ function Weather({ weather, bearing, hud }) {
 }
 
 // Distances to the green and to trouble, under the hole bar. Nothing shows on an unmapped hole.
-export default function Yardages({ features, hole, tone = 'light', adviceAllowed = false }) {
+export default function Yardages({ features, hole, par, pin, elevationFeet = 0, tone = 'light', adviceAllowed = false }) {
   const hud = tone === 'hud'
   const yardages = useYardages(features, hole)
   const { mapped, running, status, view, accuracy } = yardages
@@ -69,10 +74,14 @@ export default function Yardages({ features, hole, tone = 'light', adviceAllowed
   const target = view?.target
 
   // Worked out for the shot being played: the aim point when there is one, otherwise the green
-  const shot = target?.kind === 'aim' ? target.yards : view?.middle
+  const shot = target?.kind === 'aim' ? target.yards : view?.[pin] ?? view?.middle
   const wind = weather && target ? windAlong(weather.windSpeed, weather.windFrom, target.bearing) : null
+  // The rise from tee to green says nothing about a shot from anywhere else
+  const fromTee = par === 3 && yardages.position && yardages.holeFeatures.some((feature) => (
+    feature.kind === 'tee' && distanceYards(feature.points[0], yardages.position) <= ON_TEE_YARDS
+  ))
   const estimate = adviceAllowed && wind && !weak && shot >= MIN_PLAYS_LIKE_YARDS
-    ? { yards: shot, wind, temperature: weather.temperature }
+    ? { yards: shot, wind, temperature: weather.temperature, elevationFeet: fromTee ? elevationFeet : 0 }
     : null
   const plays = estimate && (
     <p className="mt-1 text-center">
@@ -94,9 +103,9 @@ export default function Yardages({ features, hole, tone = 'light', adviceAllowed
       ) : (
         <>
           <div className="flex items-end justify-around gap-2">
-            <Distance label="Front" yards={view.front} weak={weak} hud={hud} />
-            <Distance label="Middle" yards={view.middle} weak={weak} hud={hud} main />
-            <Distance label="Back" yards={view.back} weak={weak} hud={hud} />
+            <Distance label="Front" pinned={pin === 'front'} yards={view.front} weak={weak} hud={hud} />
+            <Distance label="Middle" pinned={pin === 'middle'} yards={view.middle} weak={weak} hud={hud} main />
+            <Distance label="Back" pinned={pin === 'back'} yards={view.back} weak={weak} hud={hud} />
           </div>
           {target.kind === 'aim' && (
             <p className="mt-1 text-center text-lg font-semibold">

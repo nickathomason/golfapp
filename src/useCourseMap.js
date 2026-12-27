@@ -7,7 +7,7 @@ import { createOfflineQueue, withUnsent } from './offlineQueue'
 const COURSE_ID_KEY = 'golf.heritageCourseId'
 const RELOAD_AFTER_MS = 10 * 60 * 1000
 const RETRY_MS = 30000
-const EMPTY = { features: [] }
+const EMPTY = { features: [], notes: [] }
 
 const cacheKey = (courseId) => `golf.courseMap.${courseId}`
 
@@ -41,6 +41,7 @@ export function useCourseMap(me, online) {
   const [courseId, setCourseId] = useState(() => readJson(COURSE_ID_KEY))
   const [saved, setSaved] = useState(EMPTY)
   const [isMapper, setIsMapper] = useState(false)
+  const [notesReady, setNotesReady] = useState(false)
   const [phoneFull, setPhoneFull] = useState(false)
   const savedRef = useRef(EMPTY)
   const courseIdRef = useRef(courseId)
@@ -95,15 +96,17 @@ export function useCourseMap(me, online) {
       if (!cancelled && !error && course) {
         writeJson(COURSE_ID_KEY, course.id)
         showCourse(course.id)
-        const [features, mapper] = await Promise.all([
+        const [features, mapper, notes] = await Promise.all([
           supabase.from('course_features').select('*').eq('course_id', course.id),
-          supabase.from('course_mappers').select('player_id').eq('course_id', course.id).eq('player_id', myId).maybeSingle()
+          supabase.from('course_mappers').select('player_id').eq('course_id', course.id).eq('player_id', myId).maybeSingle(),
+          supabase.from('hole_knowledge').select('*').eq('course_id', course.id)
         ])
         if (!cancelled) {
           if (!mapper.error) setIsMapper(Boolean(mapper.data))
+          setNotesReady((ready) => ready || !notes.error)
           // Something sent while this was on its way would be missing from the answer
           if (!features.error && version === versionRef.current) {
-            keep({ features: features.data })
+            keep({ features: features.data, ...(notes.error ? {} : { notes: notes.data }) })
             loadedAt = Date.now()
           }
         }
@@ -128,6 +131,14 @@ export function useCourseMap(me, online) {
     () => withUnsent(saved.features, unsent.rows).filter((row) => row.course_id === courseId).map(featureFromRow),
     [saved.features, unsent.rows, courseId]
   )
+
+  const notes = useMemo(() => Object.fromEntries(saved.notes.map((row) => [row.hole_number, row])), [saved.notes])
+
+  // Puts a note that was just saved, or just found changed, in place of the one loaded before
+  const showNote = useCallback((row) => {
+    versionRef.current += 1
+    keep({ notes: [...savedRef.current.notes.filter((entry) => entry.hole_number !== row.hole_number), row] })
+  }, [keep])
 
   // changes: { id, hole, kind, label, shape, points, accuracy, source }
   const saveFeature = useCallback((feature) => {
@@ -157,6 +168,9 @@ export function useCourseMap(me, online) {
     courseId,
     isMapper,
     features,
+    notes,
+    notesReady,
+    showNote,
     saveFeature,
     renameFeature,
     removeFeature,
