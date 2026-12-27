@@ -120,6 +120,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           <TeeShotPad
             playerName={player.name}
             value={row.drive_result}
+            tone={tone}
             onChange={(drive_result) => onChange({ drive_result })}
           />
 
