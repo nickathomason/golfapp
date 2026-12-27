@@ -14,7 +14,9 @@ import { useRoundScores } from '../useRoundScores'
 import HoleHud from './HoleHud'
 import PlayerHoleRow from './PlayerHoleRow'
 import RoundLeaderboard from './RoundLeaderboard'
+import Yardages from './Yardages'
 
+const NO_FEATURES = []
 const STATS_OPEN_KEY = 'golf.statsOpen'
 const NO_SCORE = {
   strokes: null,
@@ -39,7 +41,7 @@ function readStatsOpen() {
   }
 }
 
-export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null }) {
+export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
   const [holeNumber, setHoleNumber] = useState(startHole)
@@ -375,6 +377,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     </nav>
   )
 
+  const yardages = isHeritageCourse(round.course) && (
+    <Yardages features={courseFeatures} hole={holeNumber} tone={tone} />
+  )
+
   const mapButton = onMap && (
     <button
       type="button"
@@ -430,6 +436,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
             )}
           </div>
 
+          {yardages}
           <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85">
             {HERITAGE_COURSE_NAME} · {heritageNineLabel(holeNumber)}
           </p>
@@ -471,6 +478,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         <p className="mt-1 text-center text-sm" role="status">{saveStatus}</p>
       </div>
 
+      {yardages}
       <RoundLeaderboard board={leaderboard} />
       {holeJump}
       {scoringBody}

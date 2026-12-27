@@ -562,6 +562,7 @@ function Rounds({ online, onSignOut }) {
               onEdit={() => setShowAdmin(true)}
               onHudChange={handleHudChange}
               startHole={scoringHole}
+              courseFeatures={course.features}
               onMap={openMapAt}
             />
           ) : (
@@ -604,6 +605,7 @@ function Rounds({ online, onSignOut }) {
                   onPhaseChange={setPhase}
                   allowHud={false}
                   startHole={scoringHole}
+                  courseFeatures={course.features}
                   onMap={openMapAt}
                 />
               ) : selected.phase === 'confirm' ? (
