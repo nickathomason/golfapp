@@ -11,10 +11,12 @@ import RoundsHome from './components/RoundsHome'
 import RoundStats from './components/RoundStats'
 import SettleUp from './components/SettleUp'
 import TabBar from './components/TabBar'
+import InstallCard from './components/InstallCard'
 import { CATEGORY_ORDER, getCategoryLabel } from './categories'
 import { isHeritageCourse } from './heritage'
 import { formatMoney } from './money'
 import { findActiveRound, formatRoundDate } from './rounds'
+import { useInstall } from './useInstall'
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -393,6 +395,9 @@ function Rounds({ online, onSignOut }) {
   const [hudFailed, setHudFailed] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [installOpen, setInstallOpen] = useState(false) // opened from the Install app link
+  const install = useInstall()
+  const suggestInstall = !installOpen && !install.dismissed && !['installed', 'none'].includes(install.state)
 
   // Runs again when the connection comes back, in case the first load failed offline
   useEffect(()=>{
@@ -461,6 +466,10 @@ function Rounds({ online, onSignOut }) {
     setHudFailed(false)
   }, [selected?.id, selected?.phase, showAdmin, currentView])
 
+  useEffect(() => {
+    setInstallOpen(false)
+  }, [selected?.id, settingUp, currentView])
+
   const heritageScoring = Boolean(
     selected && selected.phase === 'scoring' && !showAdmin && isHeritageCourse(selected.course)
   )
@@ -512,7 +521,13 @@ function Rounds({ online, onSignOut }) {
               />
             </div>
           ) : !selected ? (
-            <RoundsHome rounds={rounds} me={me} onOpen={openRound} onStart={() => setSettingUp(true)} />
+            <RoundsHome
+              rounds={rounds}
+              me={me}
+              onOpen={openRound}
+              onStart={() => setSettingUp(true)}
+              installCard={suggestInstall && <InstallCard install={install} />}
+            />
           ) : hudScoring ? (
             <HoleScoring
               key={selected.id}
@@ -629,10 +644,34 @@ function Rounds({ online, onSignOut }) {
 
       {/* Kept off the round and setup screens, where it is never what someone is looking for */}
       {!(currentView === 'rounds' && (selected || settingUp)) && (
-        <p className="text-sm text-gray-600 text-center">
-          {me ? `Signed in as ${me.display_name}. ` : ''}
-          <button type="button" onClick={onSignOut} className="min-h-[44px] px-2 text-blue-700">Sign out</button>
-        </p>
+        <div className="max-w-2xl mx-auto space-y-4">
+          <p className="text-sm text-gray-600 text-center">
+            {me ? `Signed in as ${me.display_name}. ` : ''}
+            <button type="button" onClick={onSignOut} className="min-h-[44px] px-2 text-blue-700">Sign out</button>
+            {install.state !== 'installed' && (
+              <button
+                type="button"
+                aria-expanded={installOpen}
+                onClick={() => setInstallOpen((open) => !open)}
+                className="min-h-[44px] px-2 text-blue-700"
+              >
+                Install app
+              </button>
+            )}
+          </p>
+          {installOpen && install.state !== 'installed' && (
+            <InstallCard
+              scrollTo
+              install={{
+                ...install,
+                dismiss: () => {
+                  install.dismiss()
+                  setInstallOpen(false)
+                }
+              }}
+            />
+          )}
+        </div>
       )}
 
       <TabBar current={currentView} onChange={setCurrentView} tone={hudScoring ? 'hud' : 'light'} />

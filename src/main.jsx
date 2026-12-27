@@ -1,7 +1,10 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import { captureInstallEvent } from './useInstall'
 import './index.css'
+
+captureInstallEvent()
 
 // Lets the installed app open without a signal (see public/sw.js)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
