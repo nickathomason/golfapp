@@ -10,12 +10,12 @@ import MapCourse from './components/MapCourse'
 import ScoreConfirm from './components/ScoreConfirm'
 import RoundsHome from './components/RoundsHome'
 import RoundStats from './components/RoundStats'
+import Ledger from './components/Ledger'
 import SettleUp from './components/SettleUp'
 import TabBar from './components/TabBar'
 import InstallCard from './components/InstallCard'
 import { CATEGORY_ORDER, getCategoryLabel } from './categories'
 import { isHeritageCourse } from './heritage'
-import { formatMoney } from './money'
 import { findActiveRound, formatRoundDate } from './rounds'
 import { useCourseMap } from './useCourseMap'
 import { useInstall } from './useInstall'
@@ -317,75 +317,6 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
   )
 }
 
-function Ledger({ round, refreshKey }){
-  const [rows,setRows] = useState([])
-  const [showDetails, setShowDetails] = useState(false)
-  useEffect(()=>{
-    (async()=>{
-      const { data, error } = await supabase
-        .from('points_ledger')
-        .select('player_id, points, reason, created_at, profiles(display_name)')
-        .eq('round_id', round.id)
-        .order('created_at', { ascending: true })
-      if (!error) setRows(data || [])
-    })()
-  },[round.id, refreshKey])
-  const totals = useMemo(()=>{
-    const m = {}
-    for (const r of rows) {
-      const playerName = r.profiles?.display_name || r.player_id
-      m[playerName] = (m[playerName]||0) + Number(r.points)
-    }
-    return m
-  },[rows])
-  return (
-    <div className="space-y-2">
-      <div className="flex justify-between items-center">
-        <h4 className="font-semibold">Totals</h4>
-        <button
-          onClick={() => setShowDetails(!showDetails)}
-          className="min-h-[44px] min-w-[44px] px-2 text-sm text-blue-600 hover:text-blue-800"
-        >
-          {showDetails ? 'Hide Details' : 'Show Details'}
-        </button>
-      </div>
-      <ul className="list-disc ml-5 font-medium">
-        {Object.entries(totals).map(([playerName,pt])=> (
-          <li key={playerName} className={pt > 0 ? 'text-green-700' : pt < 0 ? 'text-red-700' : 'text-gray-700'}>
-            {playerName}: {formatMoney(pt)}
-          </li>
-        ))}
-      </ul>
-
-      {showDetails && (
-        <div className="mt-4 border-t pt-4 overflow-x-auto">
-          <h4 className="font-semibold mb-2">Transaction Details</h4>
-          <table className="min-w-full text-sm" role="grid">
-            <thead>
-              <tr className="border-b">
-                <th className="text-left py-1">Player</th>
-                <th className="text-left py-1">Bet</th>
-                <th className="text-right py-1">Points</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r,i)=> (
-                <tr key={i} className="border-b">
-                  <td className="py-1">{r.profiles?.display_name || r.player_id}</td>
-                  <td className="py-1">{r.reason.replace('won:', '✓ ').replace('lost:', '✗ ')}</td>
-                  <td className={`text-right py-1 ${Number(r.points) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {formatMoney(r.points)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Rounds({ online, onSignOut }) {
   const [rounds, setRounds] = useState(null)
   const [selected, setSelected] = useState(null)
@@ -400,7 +331,8 @@ function Rounds({ online, onSignOut }) {
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [installOpen, setInstallOpen] = useState(false) // opened from the Install app link
   const [mapping, setMapping] = useState(null) // { hole }, with no hole for the list of all 18
-  const [scoringHole, setScoringHole] = useState(null) // where scoring picks up after mapping
+  const [scoringHole, setScoringHole] = useState(null) // where scoring picks up after mapping, or to fix a score
+  const [fixing, setFixing] = useState(false) // back in scoring from the confirm screen
   const course = useCourseMap(me, online)
   const shotQueue = useShotQueue(me?.id)
   const install = useInstall()
@@ -473,10 +405,12 @@ function Rounds({ online, onSignOut }) {
     setHudFailed(false)
   }, [selected?.id, selected?.phase, showAdmin, currentView])
 
-  // Scoring reads this once, as it opens
+  // Scoring reads these once, as it opens
   useEffect(() => {
-    if (!mapping) setScoringHole(null)
-  }, [mapping])
+    if (mapping) return
+    setScoringHole(null)
+    setFixing(false)
+  }, [mapping, selected?.id, selected?.phase])
 
   useEffect(() => {
     setInstallOpen(false)
@@ -565,6 +499,7 @@ function Rounds({ online, onSignOut }) {
               onEdit={() => setShowAdmin(true)}
               onHudChange={handleHudChange}
               startHole={scoringHole}
+              startFixing={fixing}
               courseFeatures={course.features}
               holeNotes={course.notes}
               shotQueue={shotQueue}
@@ -610,6 +545,7 @@ function Rounds({ online, onSignOut }) {
                   onPhaseChange={setPhase}
                   allowHud={false}
                   startHole={scoringHole}
+                  startFixing={fixing}
                   courseFeatures={course.features}
                   holeNotes={course.notes}
                   shotQueue={shotQueue}
@@ -622,6 +558,11 @@ function Rounds({ online, onSignOut }) {
                   me={me}
                   canManage={canManage}
                   onPhaseChange={setPhase}
+                  onFix={(hole) => {
+                    setScoringHole(hole)
+                    setFixing(true)
+                    setPhase('scoring')
+                  }}
                 />
               ) : selected.phase === 'settle' || selected.phase === 'closed' ? (
                 <>

@@ -49,12 +49,13 @@ function readStatsOpen() {
   }
 }
 
-export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES, holeNotes = {}, shotQueue = null }) {
+export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, startFixing = false, onMap = null, courseFeatures = NO_FEATURES, holeNotes = {}, shotQueue = null }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
   const [holeNumber, setHoleNumber] = useState(startHole)
   const [message, setMessage] = useState(null)
   const [statsOpen, setStatsOpen] = useState(readStatsOpen)
+  const [fixing] = useState(startFixing) // came from the confirm screen, so the way back stays in reach
   const [confirmingFinish, setConfirmingFinish] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [failedSrc, setFailedSrc] = useState(null)
@@ -344,6 +345,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
             </button>
           </div>
         </div>
+      ) : fixing && canManage ? (
+        <button type="button" className={`min-h-[52px] flex-1 rounded-xl px-3 text-lg font-semibold disabled:opacity-50 ${hud ? 'bg-lime-400 text-emerald-950' : 'bg-emerald-800 text-white'}`} disabled={finishing} onClick={askToFinish}>
+          Done, back to confirm
+        </button>
       ) : holeNumber < holes.length ? (
         <button type="button" className={`min-h-[52px] flex-1 rounded-xl px-3 text-lg font-semibold ${hud ? 'bg-lime-400 text-emerald-950' : 'bg-emerald-800 text-white'}`} onClick={settled(() => goToHole(holeNumber + 1))}>
           Next: hole {holeNumber + 1}
