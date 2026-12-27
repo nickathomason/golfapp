@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
-import Summary from './components/Summary'
+import Season from './components/Season'
 import Players from './components/Players'
 import HeritageScorecard from './components/HeritageScorecard'
 import RoundSetup from './components/RoundSetup'
@@ -483,7 +483,7 @@ function Rounds({ online, onSignOut }) {
   return (
     <div className="space-y-4">
       {/* Summary View */}
-      {currentView === 'summary' && <Summary />}
+      {currentView === 'summary' && <Season me={me} />}
 
       {/* Players View */}
       {currentView === 'players' && <Players currentUser={me} />}

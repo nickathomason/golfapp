@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { isStalePhotoUrl, uploadProfilePhoto } from '../profilePhotos'
 import PlayerAvatar from './PlayerAvatar'
+import PlayerStats from './PlayerStats'
 
 export default function Players({ currentUser }) {
   const [players, setPlayers] = useState([])
@@ -443,6 +444,16 @@ export default function Players({ currentUser }) {
                 )}
               </div>
             )}
+          </div>
+        )}
+        {selectedPlayer && !editMode && (
+          <div className="mt-4">
+            <PlayerStats
+              key={selectedPlayer.id}
+              playerId={selectedPlayer.id}
+              name={selectedPlayer.display_name}
+              isMe={currentUser?.id === selectedPlayer.id}
+            />
           </div>
         )}
       </div>

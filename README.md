@@ -12,6 +12,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
 - **Live leaderboard**: The scoring screen shows who leads in holes won, AS when everyone is square, and a mark for each hole won or greenie. Each golfer’s card also keeps that running total and those marks under the score
 - **Round stats**: Putts, tee shots, first-putt distance, bunker shots, penalty shots, and notes for each player who tracked them
+- **My game**: The Season tab shows a player’s averages, last five rounds, trend line, and hardest and easiest holes. Tapping someone on the Players tab shows theirs, from rounds you were both in. Figures that need par use Heritage rounds only
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
@@ -141,6 +142,7 @@ golf-tracker/
 │   ├── main.jsx                   # React entry point and service worker updates
 │   ├── HoleScoring.jsx            # In components/: hole-by-hole scoring
 │   ├── useRoundScores.js          # Live scores and the offline save queue
+│   ├── seasonStats.js             # Stats over all of a player's rounds
 │   ├── installPrompt.js           # Which install help each phone gets
 │   ├── components/                # Setup, scoring, confirm, settle-up, players
 │   └── index.css                  # Global styles (Tailwind)
