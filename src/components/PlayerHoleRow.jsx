@@ -41,7 +41,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
   const statsToggleClass = hud
     ? 'mt-1 min-h-[44px] w-full text-left text-sm text-lime-200'
     : 'mt-1 min-h-[44px] w-full text-left text-sm text-blue-700'
-  const statsPanelClass = hud ? 'space-y-3 border-t border-white/15 pt-3' : 'space-y-3 border-t pt-3'
+  const statsPanelClass = hud ? 'space-y-4 border-t border-white/15 pt-3' : 'space-y-4 border-t pt-3'
   const inputClass = hud
     ? 'border border-white/20 bg-white/10 text-white rounded-lg px-3 py-2 min-h-[44px] text-base'
     : 'border rounded-lg px-3 py-2 min-h-[44px] text-base'
@@ -117,6 +117,15 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
 
       {canEdit && statsOpen && (
         <div id={statsId} className={statsPanelClass}>
+          <TeeShotPad
+            playerName={player.name}
+            value={row.drive_result}
+            tone={tone}
+            onChange={(drive_result) => onChange({ drive_result })}
+          />
+
+          <ShotCountRow playerName={player.name} row={row} onChange={onChange} tone={tone} />
+
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Putts</span>
             <Stepper
@@ -128,15 +137,8 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
             />
           </div>
 
-          <TeeShotPad
-            playerName={player.name}
-            value={row.drive_result}
-            tone={tone}
-            onChange={(drive_result) => onChange({ drive_result })}
-          />
-
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium">1st putt distance</span>
+            <span className="text-sm font-medium">First putt, in feet</span>
             <Stepper
               size="small"
               tone={tone}
@@ -147,8 +149,6 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
               })}
             />
           </div>
-
-          <ShotCountRow playerName={player.name} row={row} onChange={onChange} tone={tone} />
 
           <label className="block text-sm font-medium">
             Note
