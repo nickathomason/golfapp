@@ -9,6 +9,7 @@ import { firstOpenHole } from '../rounds'
 import { profilePhotoUrl } from '../profilePhotos'
 import { playerProgress, scoreKey } from '../scoring'
 import { isNetworkError } from '../scoreSync'
+import { useAdvice } from '../useAdvice'
 import { useGreenies } from '../useGreenies'
 import { useRoundScores } from '../useRoundScores'
 import HoleHud from './HoleHud'
@@ -52,6 +53,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const [failedSrc, setFailedSrc] = useState(null)
   const scores = useRoundScores(round.id)
   const greenies = useGreenies(round.id)
+  const adviceAllowed = useAdvice(round)
   const topRef = useRef(null)
   const holeButtons = useRef({})
 
@@ -315,6 +317,12 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         </p>
       ))}
 
+      {adviceAllowed !== null && isHeritageCourse(round.course) && (
+        <p className={`text-sm ${hud ? 'text-white/70' : 'text-gray-600'}`}>
+          Plays-like and caddy advice {adviceAllowed ? 'is on' : 'is off'} for this round.
+        </p>
+      )}
+
       {!canManage && (
         <p className={`text-sm ${hud ? 'text-white/70' : 'text-gray-600'}`}>You can enter your own score. The round manager can enter anyone’s.</p>
       )}
@@ -378,7 +386,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   )
 
   const yardages = isHeritageCourse(round.course) && (
-    <Yardages features={courseFeatures} hole={holeNumber} tone={tone} />
+    <Yardages features={courseFeatures} hole={holeNumber} tone={tone} adviceAllowed={adviceAllowed === true} />
   )
 
   const mapButton = onMap && (

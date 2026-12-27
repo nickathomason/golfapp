@@ -33,7 +33,8 @@ export function useYardages(features, holeNumber) {
   const [on, setOn] = useState(readOn)
   const allowed = useLocationAllowed()
   const holeFeatures = useMemo(() => features.filter((feature) => feature.hole === holeNumber), [features, holeNumber])
-  const mapped = holeFeatures.some((feature) => GREEN_KINDS.includes(feature.kind))
+  const greenPoint = holeFeatures.find((feature) => GREEN_KINDS.includes(feature.kind))?.points[0] || null
+  const mapped = Boolean(greenPoint)
   const running = mapped && on && allowed
   const { status, reading } = useGpsPosition(running)
   const steady = useSteady(reading)
@@ -66,6 +67,7 @@ export function useYardages(features, holeNumber) {
 
   return {
     mapped,
+    greenPoint,
     running,
     status,
     view,

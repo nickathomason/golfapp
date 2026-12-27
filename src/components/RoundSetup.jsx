@@ -10,6 +10,7 @@ import {
   teamsReady
 } from '../roundDefaults'
 import { formatRoundDate } from '../rounds'
+import AdviceSwitch from './AdviceSwitch'
 
 const todayLocal = () => {
   const d = new Date()
@@ -31,6 +32,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const [changingDetails, setChangingDetails] = useState(false)
   const [message, setMessage] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [advice, setAdvice] = useState(null) // null until the database is known to have the switch
 
   useEffect(() => {
     let cancelled = false
@@ -72,6 +74,9 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       setEditing(initial.filter((slot) => slot.missing).map((slot) => slot.key))
     }
     load()
+    supabase.from('rounds').select('advice_allowed').limit(1).then(({ error }) => {
+      if (!cancelled && !error) setAdvice(false)
+    })
     return () => {
       cancelled = true
     }
@@ -143,7 +148,8 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
         course,
         tee_set: teeSet,
         created_by: me.id,
-        phase: 'scoring'
+        phase: 'scoring',
+        ...(advice ? { advice_allowed: true } : {})
       })
       .select('*')
       .single()
@@ -316,6 +322,8 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       {me && !playing.some((slot) => slot.playerId === me.id) && (
         <p className="text-sm text-gray-600">You are not on a team for this round. You can still manage it.</p>
       )}
+
+      {advice !== null && isHeritageCourse(course) && <AdviceSwitch on={advice} onChange={setAdvice} />}
 
       {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
 

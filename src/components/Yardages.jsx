@@ -1,6 +1,8 @@
 import { metersToYards } from '../geo'
 import { GPS_HELP, gps, gradeAccuracy } from '../gpsPosition'
 import { hazardText, showYards } from '../holeGeometry'
+import { MIN_PLAYS_LIKE_YARDS, playsLike, playsLikeReason, windAlong, windWords } from '../playsLike'
+import { useWeather } from '../weather'
 import { useYardages } from '../useYardages'
 
 function Distance({ label, yards, weak, main, hud }) {
@@ -13,11 +15,36 @@ function Distance({ label, yards, weak, main, hud }) {
   )
 }
 
+// bearing is the direction of play, so an arrow pointing up is a wind straight behind the player
+function Weather({ weather, bearing, hud }) {
+  const wind = bearing == null ? null : windAlong(weather.windSpeed, weather.windFrom, bearing)
+  const time = new Date(weather.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return (
+    <p className={`mt-1 text-center text-sm ${hud ? 'text-white/90' : 'text-gray-700'}`}>
+      {Math.round(weather.temperature)}°F, wind{' '}
+      {wind && weather.windSpeed >= 1 && (
+        <svg
+          viewBox="0 0 24 24"
+          className="mb-0.5 inline h-5 w-5"
+          role="img"
+          aria-label={windWords(wind).join(', ') || 'light'}
+          style={{ transform: `rotate(${Math.round(weather.windFrom + 180 - bearing)}deg)` }}
+        >
+          <path d="M12 21V4M5 11l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}{' '}
+      {Math.round(weather.windSpeed)} mph{Number.isFinite(weather.gusts) ? `, gusts ${Math.round(weather.gusts)}` : ''} at {time}.{' '}
+      <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo.com</a>
+    </p>
+  )
+}
+
 // Distances to the green and to trouble, under the hole bar. Nothing shows on an unmapped hole.
-export default function Yardages({ features, hole, tone = 'light' }) {
+export default function Yardages({ features, hole, tone = 'light', adviceAllowed = false }) {
   const hud = tone === 'hud'
   const yardages = useYardages(features, hole)
   const { mapped, running, status, view, accuracy } = yardages
+  const weather = useWeather(running, yardages.greenPoint)
   if (!mapped) return null
 
   const card = hud ? 'hole-hud-glass rounded-3xl px-3 py-2 text-white' : 'rounded-2xl border bg-white px-3 py-2'
@@ -39,6 +66,20 @@ export default function Yardages({ features, hole, tone = 'light' }) {
 
   const grade = accuracy == null ? null : gradeAccuracy(accuracy)
   const weak = grade === 'weak'
+  const target = view?.target
+
+  // Worked out for the shot being played: the aim point when there is one, otherwise the green
+  const shot = target?.kind === 'aim' ? target.yards : view?.middle
+  const wind = weather && target ? windAlong(weather.windSpeed, weather.windFrom, target.bearing) : null
+  const estimate = adviceAllowed && wind && !weak && shot >= MIN_PLAYS_LIKE_YARDS
+    ? { yards: shot, wind, temperature: weather.temperature }
+    : null
+  const plays = estimate && (
+    <p className="mt-1 text-center">
+      <span className="text-xl font-bold">Plays {playsLike({ ...estimate, head: wind.head })}</span>
+      <span className={`block text-sm ${muted}`}>Estimate: {playsLikeReason(estimate)}</span>
+    </p>
+  )
   const blocked = ['denied', 'unavailable', 'imprecise'].includes(status)
 
   return (
@@ -57,11 +98,12 @@ export default function Yardages({ features, hole, tone = 'light' }) {
             <Distance label="Middle" yards={view.middle} weak={weak} hud={hud} main />
             <Distance label="Back" yards={view.back} weak={weak} hud={hud} />
           </div>
-          {view.target.kind === 'aim' && (
+          {target.kind === 'aim' && (
             <p className="mt-1 text-center text-lg font-semibold">
-              {view.target.name}: {weak ? 'about ' : ''}{showYards(view.target.yards, weak)}
+              {target.name}: {weak ? 'about ' : ''}{showYards(target.yards, weak)}
             </p>
           )}
+          {plays}
           {view.hazards.length > 0 && (
             <ul className="mt-1 text-center text-base">
               {view.hazards.map((hazard) => <li key={hazard.id}>{hazardText(hazard, weak)}</li>)}
@@ -69,6 +111,7 @@ export default function Yardages({ features, hole, tone = 'light' }) {
           )}
         </>
       )}
+      {weather && <Weather weather={weather} bearing={target?.bearing} hud={hud} />}
       <div className="flex items-center justify-between">
         <p className={`text-sm ${weak ? warn : muted}`}>
           {weak ? 'Weak GPS' : grade === 'fair' ? `±${Math.round(metersToYards(accuracy))} yds` : ''}
