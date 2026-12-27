@@ -59,24 +59,6 @@ export function parseStrokeInput(value) {
   return { ok: true, strokes }
 }
 
-export function mergeHeritageCard(holeRows, yardRows) {
-  if (!holeRows || holeRows.length !== 18) return HERITAGE_HOLES
-  const yardsByHole = {}
-  for (const row of yardRows || []) {
-    if (!yardsByHole[row.hole]) yardsByHole[row.hole] = {}
-    yardsByHole[row.hole][row.tee_set] = row.yards
-  }
-  return holeRows
-    .slice()
-    .sort((a, b) => a.hole - b.hole)
-    .map((row) => ({
-      hole: row.hole,
-      par: row.par,
-      strokeIndex: row.stroke_index,
-      yards: yardsByHole[row.hole] || HERITAGE_HOLES[row.hole - 1].yards
-    }))
-}
-
 export function cardFromLiveCourseRows(holeRows, teeRows, yardRows) {
   if (!holeRows || holeRows.length !== 18) return null
   const teeNameById = {}
