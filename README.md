@@ -16,6 +16,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
+- **Install help**: The Rounds screen offers an Install button on Android and the Add to Home Screen steps on iPhone. Not now hides it for 30 days; the Install app link beside Sign out always brings it back
 - **Points & Payouts**: Automatic points calculation and payout distribution
 - **Ledger System**: Complete transaction history with player totals
 
@@ -120,8 +121,8 @@ The `dist/` folder can be deployed to any static hosting service:
 
 The deployed site must use HTTPS.
 
-- **iPhone:** open it in Safari, tap Share, then Add to Home Screen
-- **Android:** open it in Chrome, tap the menu, then Add to Home screen or Install app
+- **iPhone:** open it in Safari, tap Share (on recent versions, tap ••• by the address first), scroll down to Add to Home Screen, then tap Add. The installed app asks you to sign in again the first time.
+- **Android:** open it in Chrome and tap Install on the Rounds screen, or tap the menu, then Add to Home screen or Install app
 
 The installed app opens without a signal, but loading and saving rounds needs a connection.
 
@@ -140,6 +141,7 @@ golf-tracker/
 │   ├── main.jsx                   # React entry point and service worker updates
 │   ├── HoleScoring.jsx            # In components/: hole-by-hole scoring
 │   ├── useRoundScores.js          # Live scores and the offline save queue
+│   ├── installPrompt.js           # Which install help each phone gets
 │   ├── components/                # Setup, scoring, confirm, settle-up, players
 │   └── index.css                  # Global styles (Tailwind)
 ├── sql/
