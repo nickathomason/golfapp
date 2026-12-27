@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HERITAGE_HOLES } from './heritage'
-import { playerProgress, scoreKey, scoreName, stepCount, stepStrokes } from './scoring'
+import { formatFirstPutt, playerProgress, scoreKey, scoreName, stepCount, stepStrokes } from './scoring'
 
 describe('stepStrokes', () => {
   it('starts an empty score at par on the first tap, up or down', () => {
@@ -63,5 +63,12 @@ describe('playerProgress', () => {
   it('ignores holes that have stats but no score yet', () => {
     const rows = { [scoreKey('ron', 1)]: { strokes: null, putts: 2 } }
     expect(playerProgress(rows, 'ron', HERITAGE_HOLES)).toEqual({ holes: 0, strokes: 0, toPar: 0 })
+  })
+})
+
+describe('formatFirstPutt', () => {
+  it('names a gimme and shows feet for the rest', () => {
+    expect(formatFirstPutt(0)).toBe('Gimme')
+    expect(formatFirstPutt(12)).toBe('12 ft')
   })
 })

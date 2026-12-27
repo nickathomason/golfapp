@@ -1,27 +1,7 @@
-// One set of line icons for scoring, drawn on a 24 by 24 grid. Each is a list of paths.
+// Line icons for the steppers, drawn on a 24 by 24 grid. Each is a list of paths.
 const ICONS = {
   plus: ['M12 5v14', 'M5 12h14'],
-  minus: ['M5 12h14'],
-  // A bunker from above, with sand in it
-  fairway_bunker: [
-    'M2.5 13.5C2.5 9 6 6.5 10 7c2 .3 3.3 1 5.3.8C19 7.5 21.5 9.8 21.5 13c0 3.8-4 5.5-9 5.5s-10-1-10-5Z',
-    'M7.5 12.5h.01', 'M12 11.5h.01', 'M16.5 12h.01', 'M10 15.2h.01', 'M14.5 15.2h.01'
-  ],
-  // A smaller one, beside the flag
-  greenside_bunker: [
-    'M5 21V3l8 3.5L5 10',
-    'M9.5 17.3c0-2.5 2.3-3.7 5-3.5 3 .2 7 .8 7 3.7 0 2.4-2.8 3.5-6 3.5s-6-1.1-6-3.7Z',
-    'M13.5 17.3h.01', 'M17.5 17.6h.01'
-  ],
-  hazard_water: [
-    'M3 7.5c1.5-1.7 3-1.7 4.5 0s3 1.7 4.5 0 3-1.7 4.5 0 3 1.7 4.5 0',
-    'M3 12.5c1.5-1.7 3-1.7 4.5 0s3 1.7 4.5 0 3-1.7 4.5 0 3 1.7 4.5 0',
-    'M3 17.5c1.5-1.7 3-1.7 4.5 0s3 1.7 4.5 0 3-1.7 4.5 0 3 1.7 4.5 0'
-  ],
-  // A ball let go above the ground
-  drop_shots: ['M12 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', 'M12 10.5V17', 'M9 14.5l3 3 3-3', 'M4 21h16'],
-  // Two boundary stakes with a cross between them
-  out_of_bounds: ['M4 21V4', 'M20 21V4', 'M9 9.5l6 6', 'M15 9.5l-6 6', 'M2 21h20']
+  minus: ['M5 12h14']
 }
 
 export default function Icon({ name, className = 'h-6 w-6', strokeWidth = 2 }) {

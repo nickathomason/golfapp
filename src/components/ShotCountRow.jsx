@@ -1,4 +1,4 @@
-import Icon from './Icon'
+import ShotIcon from './ShotIcon'
 import { SHOT_COUNTS } from '../roundDefaults'
 
 function stepCount(current, delta) {
@@ -7,7 +7,7 @@ function stepCount(current, delta) {
   return Math.min(10, next)
 }
 
-// Two bunker counters and three penalty counters, in the same five columns as the tee shot pad
+// Two bunker counters and three penalty counters
 export default function ShotCountRow({ playerName, row, onChange, tone = 'light' }) {
   const hud = tone === 'hud'
   const muted = hud ? 'text-white/80' : 'text-slate-600'
@@ -29,7 +29,7 @@ export default function ShotCountRow({ playerName, row, onChange, tone = 'light'
               onClick={() => onChange({ [item.key]: stepCount(row[item.key], 1) })}
               className={`relative flex h-14 w-full items-center justify-center rounded-xl border ${count ? counted : idle}`}
             >
-              <Icon name={item.key} className="h-7 w-7" strokeWidth={1.75} />
+              <ShotIcon name={item.key} />
               {count > 0 && (
                 <span className={`absolute -right-1 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full border px-1 text-xs font-bold tabular-nums ${
                   hud ? 'border-lime-400 bg-emerald-950 text-white' : 'border-emerald-800 bg-white text-emerald-900'

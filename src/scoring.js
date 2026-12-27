@@ -1,7 +1,12 @@
 export const MIN_STROKES = 1
 export const MAX_STROKES = 20
 export const PUTT_LIMITS = { start: 2, min: 0, max: 10 }
-export const MAX_FIRST_PUTT_FEET = 150
+// 0 is a gimme: close enough that nobody putts it
+export const FIRST_PUTT_FEET = [0, 3, 5, 7, 10, 12, 15, 20, 25, 30, 40, 50]
+
+export function formatFirstPutt(feet) {
+  return feet === 0 ? 'Gimme' : `${feet} ft`
+}
 
 export function scoreKey(playerId, hole) {
   return `${playerId}:${hole}`
