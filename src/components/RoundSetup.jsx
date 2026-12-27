@@ -9,8 +9,10 @@ import {
   slotForPlayer,
   teamsReady
 } from '../roundDefaults'
+import { courseHandicap, parseIndex } from '../handicap'
 import { formatRoundDate } from '../rounds'
 import AdviceSwitch from './AdviceSwitch'
+import HandicapHint from './HandicapHint'
 
 const todayLocal = () => {
   const d = new Date()
@@ -30,6 +32,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const [slots, setSlots] = useState(null)
   const [editing, setEditing] = useState([])
   const [changingDetails, setChangingDetails] = useState(false)
+  const [updatingIndexes, setUpdatingIndexes] = useState(false)
   const [message, setMessage] = useState(null)
   const [saving, setSaving] = useState(false)
   const [advice, setAdvice] = useState(null) // null until the database is known to have the switch
@@ -100,6 +103,18 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     setSlots((current) => current.map((slot) => (slot.key === key ? { ...slot, ...updates } : slot)))
   }
 
+  // A new index or tee changes the strokes, so Round HCP follows. It can still be typed over.
+  const updateHandicap = (slot, updates) => {
+    const next = { ...slot, ...updates }
+    const strokes = courseHandicap(next.ghinIndex, next.tee, course)
+    updateSlot(slot.key, { ...updates, ...(strokes === null ? {} : { playingHandicap: String(strokes) }) })
+  }
+
+  const withHandicap = (slot) => {
+    if (slot.playingHandicap !== '') return slot
+    return { ...slot, playingHandicap: String(courseHandicap(slot.ghinIndex, slot.tee, course) ?? '') }
+  }
+
   const choosePlayer = (slot, playerId) => {
     if (!playerId) {
       // A regular's row stays so they can be put back; a guest's row goes away.
@@ -107,19 +122,17 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       else setSlots((current) => current.filter((row) => row.key !== slot.key))
       return
     }
-    const last = lastSettings[playerId]
-    updateSlot(slot.key, {
-      playerId,
-      missing: false,
-      ...(last ? { tee: last.tee, playingHandicap: String(last.playingHandicap ?? ''), ghinIndex: String(last.ghinIndex ?? '') } : {})
-    })
+    const player = players.find((row) => row.id === playerId)
+    if (!player) return
+    const { tee, playingHandicap, ghinIndex } = withHandicap(slotForPlayer(player, lastSettings))
+    updateSlot(slot.key, { playerId, missing: false, tee, playingHandicap, ghinIndex })
   }
 
   const addPlayer = (playerId) => {
     const player = players.find((row) => row.id === playerId)
     if (!player) return
     setSlots((current) => {
-      const slot = slotForPlayer(player, lastSettings)
+      const slot = withHandicap(slotForPlayer(player, lastSettings))
       const key = current.some((row) => row.key === slot.key) ? `${slot.key}-${current.length}` : slot.key
       return [...current, { ...slot, key }]
     })
@@ -135,9 +148,9 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     if (playing.length < 2) return setMessage('Add at least two players.')
     if (!ready) return setMessage('Put every player on Team 1 or Team 2, with at least one player on each.')
     if (playing.some((slot) => !slot.tee)) return setMessage('Choose a tee for every player.')
-    if (playing.some((slot) => Number.isNaN(Number(slot.playingHandicap)) || Number.isNaN(Number(slot.ghinIndex)))) {
-      return setMessage('Handicaps must be numbers.')
-    }
+    const wrong = playing.find((slot) => Number.isNaN(parseIndex(slot.ghinIndex)))
+    if (wrong) return setMessage(`Check the GHIN index for ${nameOf(wrong)}. It should be a number up to 54, such as 20.9.`)
+    if (playing.some((slot) => Number.isNaN(Number(slot.playingHandicap)))) return setMessage('Handicaps must be numbers.')
 
     setSaving(true)
     const teeSet = new Set(playing.map((slot) => slot.tee)).size === 1 ? playing[0].tee : 'Mixed'
@@ -167,7 +180,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
         team: Number(slot.team),
         tee_set: slot.tee,
         playing_handicap: slot.playingHandicap === '' ? null : Number(slot.playingHandicap),
-        ghin_index: slot.ghinIndex === '' ? null : Number(slot.ghinIndex),
+        ghin_index: parseIndex(slot.ghinIndex),
         score_confirmed: false
       }))
     )
@@ -238,6 +251,49 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
           : 'Tap a team for each player after the tee flip.'}
       </p>
 
+      {playing.length > 0 && (
+        <div className="rounded-lg bg-gray-50 px-3">
+          <button
+            type="button"
+            className="min-h-[44px] text-base text-blue-700"
+            aria-expanded={updatingIndexes}
+            onClick={() => setUpdatingIndexes(!updatingIndexes)}
+          >
+            {updatingIndexes ? 'Done' : 'Update GHIN numbers'}
+          </button>
+          {updatingIndexes && (
+            <ul className="space-y-2 pb-3">
+              {playing.map((slot) => (
+                <li key={slot.key} className="space-y-2">
+                  <label className="flex items-center gap-3 text-base">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium leading-tight">{nameOf(slot)}</span>
+                      <span className="block text-sm text-gray-600">{slot.tee} · HCP {slot.playingHandicap === '' ? '—' : slot.playingHandicap}</span>
+                    </span>
+                    <input
+                      className="w-24 min-h-[44px] rounded-lg border px-3 text-base"
+                      inputMode="decimal"
+                      aria-label={`GHIN index for ${nameOf(slot)}`}
+                      value={slot.ghinIndex}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => updateHandicap(slot, { ghinIndex: e.target.value })}
+                    />
+                  </label>
+                  <HandicapHint
+                    index={slot.ghinIndex}
+                    tee={slot.tee}
+                    course={course}
+                    value={slot.playingHandicap}
+                    onlyIfDifferent
+                    onUse={(strokes) => updateSlot(slot.key, { playingHandicap: String(strokes) })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       <ul className="space-y-2">
         {slots.map((slot) => {
           const open = editing.includes(slot.key)
@@ -285,7 +341,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
                     <div className="grid grid-cols-3 gap-2">
                       <label className="block text-sm font-medium">
                         Tee
-                        <select className={inputClass} value={slot.tee} onChange={(e) => updateSlot(slot.key, { tee: e.target.value })}>
+                        <select className={inputClass} value={slot.tee} onChange={(e) => updateHandicap(slot, { tee: e.target.value })}>
                           {!teeOptions.includes(slot.tee) && <option value={slot.tee}>{slot.tee}</option>}
                           {teeOptions.map((tee) => <option key={tee} value={tee}>{tee}</option>)}
                         </select>
@@ -296,9 +352,18 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
                       </label>
                       <label className="block text-sm font-medium">
                         GHIN
-                        <input className={inputClass} inputMode="decimal" value={slot.ghinIndex} onChange={(e) => updateSlot(slot.key, { ghinIndex: e.target.value })} />
+                        <input className={inputClass} inputMode="decimal" value={slot.ghinIndex} onChange={(e) => updateHandicap(slot, { ghinIndex: e.target.value })} />
                       </label>
                     </div>
+                  )}
+                  {isPlaying && (
+                    <HandicapHint
+                      index={slot.ghinIndex}
+                      tee={slot.tee}
+                      course={course}
+                      value={slot.playingHandicap}
+                      onUse={(strokes) => updateSlot(slot.key, { playingHandicap: String(strokes) })}
+                    />
                   )}
                 </div>
               )}

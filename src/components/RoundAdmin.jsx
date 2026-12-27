@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { BET_PAYMENT } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
+import { courseHandicap } from '../handicap'
 import { isHeritageCourse, teeOptionsForCourse } from '../heritage'
 import AdviceSwitch from './AdviceSwitch'
+import HandicapHint from './HandicapHint'
 
 const inputClass = 'mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base'
 const cardClass = 'rounded-2xl border p-3 space-y-3'
@@ -30,7 +32,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
   const loadPlayers = async () => {
     const { data, error } = await supabase
       .from('round_players')
-      .select('player_id, team, tee_set, playing_handicap, profiles(display_name)')
+      .select('player_id, team, tee_set, playing_handicap, ghin_index, profiles(display_name)')
       .eq('round_id', round.id)
     if (error) return fail('The players did not load', error)
     const sorted = (data || []).slice().sort((a, b) =>
@@ -86,6 +88,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
       player_id: golferId,
       tee_set: 'White',
       ghin_index: golfer.handicap_index ?? null,
+      playing_handicap: courseHandicap(golfer.handicap_index, 'White', round.course),
       score_confirmed: false
     })
     if (error) return fail(`${golfer.display_name} was not added`, error)
@@ -231,6 +234,17 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
                     </button>
                   )}
                 </div>
+                <HandicapHint
+                  index={player.ghin_index}
+                  tee={player.tee_set}
+                  course={round.course}
+                  value={player.handicapText}
+                  onlyIfDifferent
+                  onUse={(strokes) => {
+                    setPlayers((current) => current.map((row) => (row.player_id === player.player_id ? { ...row, handicapText: String(strokes) } : row)))
+                    updatePlayer(player, { playing_handicap: strokes })
+                  }}
+                />
               </li>
             )
           })}
