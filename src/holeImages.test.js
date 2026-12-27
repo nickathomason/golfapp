@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { heritageNineLabel, holeImageUrl, nearbyHoleNumbers } from './holeImages'
+import { holeImageUrl, nearbyHoleNumbers } from './holeImages'
 
 describe('holeImageUrl', () => {
   it('maps Heritage Golf Links holes 1 through 18 to the flyover photos', () => {
@@ -13,15 +13,6 @@ describe('holeImageUrl', () => {
     expect(holeImageUrl('Heritage Golf Links', 0)).toBeNull()
     expect(holeImageUrl('Heritage Golf Links', 19)).toBeNull()
     expect(holeImageUrl('Heritage Golf Links', null)).toBeNull()
-  })
-})
-
-describe('heritageNineLabel', () => {
-  it('names the Legacy nine and the Heritage nine', () => {
-    expect(heritageNineLabel(1)).toBe('Legacy Nine')
-    expect(heritageNineLabel(9)).toBe('Legacy Nine')
-    expect(heritageNineLabel(10)).toBe('Heritage Nine')
-    expect(heritageNineLabel(18)).toBe('Heritage Nine')
   })
 })
 

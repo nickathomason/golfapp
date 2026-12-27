@@ -2,20 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { createScoreSaver } from './scoreSaver'
 import { scoreKey, splitScoreKey } from './scoring'
-import { applyRemoteChange, createPendingStore, isNetworkError, mergeServerScores, rowFromDb } from './scoreSync'
-
-const EMPTY_ROW = {
-  strokes: null,
-  putts: null,
-  drive_result: null,
-  first_putt_feet: null,
-  fairway_bunker: null,
-  greenside_bunker: null,
-  hazard_water: null,
-  drop_shots: null,
-  out_of_bounds: null,
-  note: ''
-}
+import {
+  EMPTY_ROW,
+  applyRemoteChange,
+  createDraftStore,
+  createPendingStore,
+  draftChanges,
+  hasStats,
+  isNetworkError,
+  mergeServerScores,
+  rowFromDb,
+  withDrafts
+} from './scoreSync'
 
 // Covers a phone that misses live updates, and retries scores that could not be sent.
 const CHECK_EVERY_MS = 15000
@@ -30,7 +28,10 @@ export function useRoundScores(roundId) {
   const rowsRef = useRef({})
   const saverRef = useRef(null)
   const pendingRef = useRef(null)
+  const draftsRef = useRef(null)
+  const sendDraftsRef = useRef(null)
   const localVersionRef = useRef(0)
+  const serverRef = useRef({}) // rows as Supabase has them, without this phone's drafts
 
   useEffect(() => {
     let cancelled = false
@@ -38,6 +39,9 @@ export function useRoundScores(roundId) {
     let refreshAgain = false
     const pending = createPendingStore(window.localStorage, roundId)
     pendingRef.current = pending
+    const drafts = createDraftStore(window.localStorage, roundId)
+    draftsRef.current = drafts
+    const sendingDrafts = new Map()
 
     setLoaded(false)
     setLoadError(null)
@@ -94,14 +98,43 @@ export function useRoundScores(roundId) {
     })
     saverRef.current = saver
 
+    // Another phone scored a hole this one had stats for. Only the blanks are filled in, and only
+    // while they are still blank, so this can never undo a score or stat entered over there.
+    const sendDraft = async (key, draft) => {
+      const changes = draftChanges(serverRef.current[key], draft)
+      if (Object.keys(changes).length === 0) {
+        drafts.remove(key)
+        return
+      }
+      if ('note' in changes) changes.note = changes.note.trim()
+      const { playerId, hole } = splitScoreKey(key)
+      const match = supabase.from('scores').update(changes).eq('round_id', roundId).eq('player_id', playerId).eq('hole', hole)
+      const { data, error } = await Object.keys(changes)
+        .reduce((query, field) => query.is(field, null), match)
+        .select('hole')
+      if (error || !data?.length) return
+      localVersionRef.current += 1
+      if (serverRef.current[key]) serverRef.current = { ...serverRef.current, [key]: { ...serverRef.current[key], ...changes } }
+      if (drafts.all()[key] === draft) drafts.remove(key)
+    }
+    const sendDrafts = () => {
+      for (const [key, draft] of Object.entries(drafts.all())) {
+        if (sendingDrafts.has(key) || saver.isUnsaved(key) || serverRef.current[key]?.strokes == null) continue
+        sendingDrafts.set(key, sendDraft(key, draft).catch(() => {}).finally(() => sendingDrafts.delete(key)))
+      }
+      return Promise.all(sendingDrafts.values())
+    }
+    sendDraftsRef.current = sendDrafts
+
     // Scores left unsent the last time the app was open go back on screen and out again.
     const waiting = pending.all()
     const restored = {}
     for (const [key, row] of Object.entries(waiting)) {
       if (row) restored[key] = { ...EMPTY_ROW, ...row }
     }
-    rowsRef.current = restored
-    setRows(restored)
+    serverRef.current = {}
+    rowsRef.current = { ...withDrafts({}, drafts.all()), ...restored }
+    setRows(rowsRef.current)
     for (const [key, row] of Object.entries(waiting)) saver.queue(key, row ? restored[key] : null)
     saver.flush()
 
@@ -125,7 +158,9 @@ export function useRoundScores(roundId) {
       } else if (!stale) {
         const fromServer = {}
         for (const row of data || []) fromServer[scoreKey(row.player_id, row.hole)] = rowFromDb(row)
-        showRows(mergeServerScores(rowsRef.current, fromServer, saver.isUnsaved))
+        serverRef.current = fromServer
+        showRows(withDrafts(mergeServerScores(rowsRef.current, fromServer, saver.isUnsaved), drafts.all()))
+        sendDrafts()
         setLoadError(null)
         setLoaded(true)
       }
@@ -142,7 +177,11 @@ export function useRoundScores(roundId) {
 
     const onRemoteChange = (change) => {
       if (cancelled) return
-      showRows(applyRemoteChange(rowsRef.current, change, roundId, saver.isUnsaved))
+      serverRef.current = applyRemoteChange(serverRef.current, change, roundId, () => false)
+      const next = applyRemoteChange(rowsRef.current, change, roundId, saver.isUnsaved)
+      if (next === rowsRef.current) return
+      showRows(withDrafts(next, drafts.all()))
+      sendDrafts()
     }
     let live = false
     const thisRound = { schema: 'public', table: 'scores', filter: `round_id=eq.${roundId}` }
@@ -191,9 +230,14 @@ export function useRoundScores(roundId) {
     rowsRef.current = { ...rowsRef.current, [key]: next }
     setRows(rowsRef.current)
     localVersionRef.current += 1
-    // Putts or a note entered before the score wait here until the score is in.
-    if (next.strokes == null) return
+    // Putts or a tee shot entered before the score are kept on the phone until the score is in.
+    if (next.strokes == null) {
+      if (hasStats(next)) draftsRef.current?.set(key, next)
+      else draftsRef.current?.remove(key)
+      return
+    }
     pendingRef.current?.set(key, next)
+    draftsRef.current?.remove(key)
     saverRef.current?.queue(key, next)
   }, [])
 
@@ -204,13 +248,17 @@ export function useRoundScores(roundId) {
     rowsRef.current = next
     setRows(next)
     localVersionRef.current += 1
+    draftsRef.current?.remove(key)
     pendingRef.current?.set(key, null)
     saverRef.current?.queue(key, null)
   }, [])
 
-  const flush = useCallback(() => saverRef.current?.flush() ?? Promise.resolve(), [])
+  const flush = useCallback(() => Promise.all([saverRef.current?.flush(), sendDraftsRef.current?.()]), [])
   const retry = useCallback(() => saverRef.current?.retry() ?? Promise.resolve(), [])
-  const unsentCount = useCallback(() => saverRef.current?.unsavedCount() ?? 0, [])
+  const unsentCount = useCallback(() => {
+    const drafts = Object.keys(draftsRef.current?.all() ?? {}).filter((key) => serverRef.current[key]?.strokes != null)
+    return (saverRef.current?.unsavedCount() ?? 0) + drafts.length
+  }, [])
 
   const saveState = useMemo(() => {
     const entries = Object.values(unsaved)

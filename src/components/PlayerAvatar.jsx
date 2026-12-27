@@ -8,7 +8,7 @@ const SIZES = {
   lg: 'h-16 w-16 text-2xl'
 }
 
-export default function PlayerAvatar({ name, photoUrl, size = 'md', tone = 'light' }) {
+export default function PlayerAvatar({ name, photoUrl, size = 'md', tone = 'light', className = '' }) {
   const preferred = profilePhotoUrl(name, photoUrl)
   const bundled = bundledPhotoUrl(name)
   const [src, setSrc] = useState(preferred)
@@ -23,7 +23,7 @@ export default function PlayerAvatar({ name, photoUrl, size = 'md', tone = 'ligh
       <img
         src={src}
         alt=""
-        className={`${sizeClass} shrink-0 rounded-full object-cover`}
+        className={`${sizeClass} shrink-0 rounded-full object-cover ${className}`}
         onError={() => setSrc(src !== bundled ? bundled : '')}
       />
     )
@@ -33,7 +33,7 @@ export default function PlayerAvatar({ name, photoUrl, size = 'md', tone = 'ligh
       aria-hidden="true"
       className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full font-semibold ${
         tone === 'hud' ? 'bg-white/15 text-white' : 'bg-emerald-100 text-emerald-900'
-      }`}
+      } ${className}`}
     >
       {playerInitials(name)}
     </span>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { applyRemoteChange, createPendingStore, isNetworkError, mergeServerScores } from './scoreSync'
+import {
+  applyRemoteChange, createDraftStore, createPendingStore, draftChanges, hasStats, isNetworkError, mergeServerScores, withDrafts
+} from './scoreSync'
 
 const row = (strokes, extra = {}) => ({
   strokes,
@@ -59,6 +61,34 @@ describe('mergeServerScores', () => {
   it('replaces a draft once the server has a score for that hole', () => {
     const merged = mergeServerScores({ 'ron:1': row(null, { putts: 2 }) }, { 'ron:1': row(5) }, none)
     expect(merged['ron:1']).toEqual(row(5))
+  })
+})
+
+describe('stats entered before the score', () => {
+  const draft = row(null, { putts: 2, drive_result: 'Left', first_putt_feet: 0, note: 'wind ' })
+
+  it('survive closing the app', () => {
+    const storage = fakeStorage()
+    createDraftStore(storage, 'r1').set('ron:1', draft)
+    expect(withDrafts({}, createDraftStore(storage, 'r1').all())).toEqual({ 'ron:1': draft })
+    expect(createDraftStore(storage, 'r2').all()).toEqual({})
+  })
+
+  it('stay when another phone enters the score', () => {
+    const merged = mergeServerScores({ 'ron:1': draft }, { 'ron:1': row(5) }, none)
+    expect(withDrafts(merged, { 'ron:1': draft })['ron:1']).toEqual({ ...draft, strokes: 5 })
+  })
+
+  it('give way to what the other phone filled in', () => {
+    const saved = row(5, { putts: 1, first_putt_feet: 12 })
+    expect(draftChanges(saved, draft)).toEqual({ drive_result: 'Left', note: 'wind ' })
+    expect(withDrafts({ 'ron:1': saved }, { 'ron:1': draft })['ron:1']).toMatchObject({ strokes: 5, putts: 1, first_putt_feet: 12, drive_result: 'Left' })
+  })
+
+  it('count a gimme but not an empty note', () => {
+    expect(hasStats(row(null, { first_putt_feet: 0 }))).toBe(true)
+    expect(hasStats(row(null, { note: '  ' }))).toBe(false)
+    expect(hasStats(row(4))).toBe(false)
   })
 })
 

@@ -39,6 +39,17 @@ export function holesWonCount(playerId, players, rows, holes) {
   return won
 }
 
+// Who is ahead, in one line
+export function leaderText(board) {
+  if (!board?.leaders.length) return { who: 'All square', detail: '' }
+  const names = board.leaders.map((row) => row.player.name)
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return {
+    who: `${who} ${names.length === 1 ? 'leads' : 'lead'}`,
+    detail: `${board.holesWon} ${board.holesWon === 1 ? 'hole' : 'holes'} won`
+  }
+}
+
 export function holesWonLeaderboard(players, rows, holes, greenieWinners = {}) {
   const standings = (players || []).map((player) => ({
     player,

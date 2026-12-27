@@ -9,12 +9,6 @@ export function holeImageUrl(courseName, holeNumber) {
   return `/courses/heritage/hole-${String(hole).padStart(2, '0')}.jpg`
 }
 
-export function heritageNineLabel(holeNumber) {
-  const hole = Number(holeNumber)
-  if (!Number.isInteger(hole) || hole < 1 || hole > HERITAGE_HOLE_COUNT) return ''
-  return hole <= 9 ? 'Legacy Nine' : 'Heritage Nine'
-}
-
 export function nearbyHoleNumbers(holeNumber, holeCount = HERITAGE_HOLE_COUNT) {
   const hole = Number(holeNumber)
   if (!Number.isInteger(hole)) return []

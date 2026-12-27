@@ -3,6 +3,7 @@ import { metersToYards } from '../geo'
 import { GPS_HELP, allowLocation, gps, gradeAccuracy, useGpsPosition, useLocationAllowed } from '../gpsPosition'
 import { STARTER_CLUBS, bestReading, hasPlace, isPutter, measureHole } from '../shots'
 import { useBag } from '../useShots'
+import ScoringBar from './ScoringBar'
 
 const DOUBLE_TAP_MS = 3000
 const RESTART_MS = 3000
@@ -154,7 +155,7 @@ function TrackingChoice({ store, mode, onMode, hud }) {
   )
 }
 
-function GpsTracker({ round, playerId, hole, store, tone, onMode }) {
+function GpsTracker({ round, playerId, hole, store, tone, onMode, next }) {
   const hud = tone === 'hud'
   const { shots, save, remove } = store
   const { clubs: bag } = useBag(playerId)
@@ -272,61 +273,58 @@ function GpsTracker({ round, playerId, hole, store, tone, onMode }) {
         <UnsentShots store={store} hud={hud} />
       </section>
 
-      {/* Room to scroll the last button clear of the bar below */}
-      <div className="h-20 shrink-0" aria-hidden="true" />
-      <div className={`fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t px-3 py-2 ${hud ? 'border-white/15 bg-emerald-950 text-white' : 'bg-white'}`}>
-        <div className="mx-auto max-w-lg space-y-2">
-          {message && <p className={`text-sm ${hud ? 'text-amber-200' : 'text-amber-800'}`} role="alert">{message}</p>}
-          {picked && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold">Shot {picked.number} saved. Which club?</h3>
-                <button type="button" className={link} onClick={() => setPicking(null)}>Skip</button>
-              </div>
-              <ShotFields
-                shot={picked}
-                clubs={clubs}
-                hud={hud}
-                onChange={(changes) => save({ ...picked, ...changes })}
-                onClub={(club) => {
-                  save({ ...picked, club })
-                  setPicking(null)
-                }}
-              />
+      <ScoringBar tone={tone} solid>
+        {message && <p className={`text-sm ${hud ? 'text-amber-200' : 'text-amber-800'}`} role="alert">{message}</p>}
+        {picked && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold">Shot {picked.number} saved. Which club?</h3>
+              <button type="button" className={link} onClick={() => setPicking(null)}>Skip</button>
             </div>
-          )}
-          <div className="flex gap-2">
-            {undo && here.some((shot) => shot.id === undo) && (
-              <button
-                type="button"
-                className={`min-h-[52px] rounded-xl border px-4 text-base ${hud ? 'border-white/30' : ''}`}
-                onClick={() => {
-                  remove(undo)
-                  setUndo(null)
-                  setPicking(null)
-                }}
-              >
-                Undo
-              </button>
-            )}
+            <ShotFields
+              shot={picked}
+              clubs={clubs}
+              hud={hud}
+              onChange={(changes) => save({ ...picked, ...changes })}
+              onClub={(club) => {
+                save({ ...picked, club })
+                setPicking(null)
+              }}
+            />
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {undo && here.some((shot) => shot.id === undo) && (
             <button
               type="button"
-              className={`min-h-[52px] flex-1 rounded-xl px-3 text-lg font-semibold ${hud ? 'bg-white text-emerald-950' : 'border border-emerald-800 text-emerald-900'}`}
-              aria-disabled={marking}
-              onClick={mark}
+              className={`min-h-[52px] rounded-xl border px-4 text-base ${hud ? 'border-white/30' : ''}`}
+              onClick={() => {
+                remove(undo)
+                setUndo(null)
+                setPicking(null)
+              }}
             >
-              {marking ? 'Finding your ball…' : 'Mark shot'}
-              {!marking && allowed && status === 'waiting' && <span className="block text-xs font-normal">Finding your location</span>}
+              Undo
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            className={`min-h-[52px] flex-1 rounded-xl px-3 text-lg font-semibold ${hud ? 'bg-white text-emerald-950' : 'border border-emerald-800 text-emerald-900'}`}
+            aria-disabled={marking}
+            onClick={mark}
+          >
+            {marking ? 'Finding your ball…' : 'Mark shot'}
+            {!marking && allowed && status === 'waiting' && <span className="block text-xs font-normal">Finding your location</span>}
+          </button>
+          {next}
         </div>
-      </div>
+      </ScoringBar>
     </>
   )
 }
 
 // Tracks this player's own shots, on their own phone. Off until they turn it on. Their clubs show
-// on their score card, whichever way they track.
+// on their score card, whichever way they track. With GPS on, its bar also holds the next hole button.
 export default function ShotTracker({ mode, onMode, ...props }) {
   if (!props.store.ready) return null
   if (mode === 'gps') return <GpsTracker {...props} onMode={onMode} />

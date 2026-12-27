@@ -3,7 +3,7 @@ import Icon from './Icon'
 const SIZES = {
   large: { button: 'h-12 w-12', icon: 'h-6 w-6', value: 'w-12 text-3xl' },
   small: { button: 'h-11 w-11', icon: 'h-5 w-5', value: 'w-10 text-xl' },
-  hud: { button: 'h-14 w-14', icon: 'h-7 w-7', value: 'w-16 text-5xl' }
+  hud: { button: 'h-[52px] w-[52px]', icon: 'h-7 w-7', value: 'w-11 text-4xl' }
 }
 
 export default function Stepper({ label, value, onStep, size = 'large', tone = 'light' }) {
@@ -16,7 +16,7 @@ export default function Stepper({ label, value, onStep, size = 'large', tone = '
     ? `${styles.button} flex shrink-0 items-center justify-center rounded-full bg-lime-400 text-emerald-950 active:bg-lime-300`
     : minusClass
   const valueClass = hud
-    ? `${styles.value} text-center font-bold tabular-nums text-white ${value == null ? 'text-white/35' : ''}`
+    ? `${styles.value} text-center font-bold tabular-nums text-white ${value == null ? 'text-white/50' : ''}`
     : `${styles.value} text-center font-bold tabular-nums ${value == null ? 'text-gray-300' : ''}`
 
   return (
