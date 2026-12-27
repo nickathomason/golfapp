@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { roundStats } from '../stats'
+import { useRoundShots } from '../useShots'
 
 const oneDecimal = (value) => (Math.round(value * 10) / 10).toFixed(1)
 const count = (number, one, many) => `${number} ${number === 1 ? one : many}`
@@ -17,11 +18,13 @@ function StatLine({ label, value, detail }) {
   )
 }
 
-// Putts, tee shots, first-putt distances and notes entered during the round.
+// Putts, tee shots, first-putt distances and notes entered during the round, and the clubs the
+// signed-in player hit off the tee.
 // Shows nothing when nobody entered any.
-export default function RoundStats({ round, scoresVersion = 0 }) {
+export default function RoundStats({ round, scoresVersion = 0, me = null, shotQueue = null }) {
   const [players, setPlayers] = useState([])
   const [rows, setRows] = useState([])
+  const { shots } = useRoundShots(shotQueue, round.id, me?.id)
 
   useEffect(() => {
     let cancelled = false
@@ -45,7 +48,7 @@ export default function RoundStats({ round, scoresVersion = 0 }) {
     }
   }, [round.id, scoresVersion])
 
-  const stats = useMemo(() => roundStats(players, rows).filter((entry) => entry.hasAny), [players, rows])
+  const stats = useMemo(() => roundStats(players, rows, shots).filter((entry) => entry.hasAny), [players, rows, shots])
   if (stats.length === 0) return null
 
   return (
@@ -73,6 +76,24 @@ export default function RoundStats({ round, scoresVersion = 0 }) {
                   value={`${entry.teeShots.hit} of ${entry.teeShots.holes} hit`}
                   detail={entry.teeShots.misses.map((miss) => `${miss.result} ${miss.count}`).join(' · ')}
                 />
+              )}
+              {entry.teeClubs.length > 0 && (
+                <div className="flex gap-3 py-1">
+                  <dt className="w-20 shrink-0 text-sm text-gray-600">Tee clubs</dt>
+                  <dd className="min-w-0">
+                    <ul>
+                      {entry.teeClubs.map((tee) => (
+                        <li key={tee.club}>
+                          <span className="font-semibold">{tee.club}</span>
+                          <span className="text-sm text-gray-600">
+                            {' '}{[count(tee.holes, 'hole', 'holes'), tee.rated > 0 && `${tee.hit} of ${tee.rated} hit`].filter(Boolean).join(' · ')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <span className="block text-sm text-gray-600">Only you can see your clubs.</span>
+                  </dd>
+                </div>
               )}
               {entry.firstPutt.holes > 0 && (
                 <StatLine

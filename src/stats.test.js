@@ -90,4 +90,27 @@ describe('roundStats', () => {
       { key: 'hazard_water', label: 'Hazard / water', total: 1 }
     ])
   })
+
+  it('counts tee clubs for the player whose shots they are', () => {
+    let second = 0
+    const shot = (hole, club, over = {}) => ({
+      id: String(second += 1), player_id: 'nick', hole, club, lat: null, lng: null, accuracy_m: null,
+      marked_at: new Date(Date.UTC(2026, 4, 1, 12, 0, second)).toISOString(), ...over
+    })
+    const [ron, nick] = roundStats(PLAYERS, [
+      score('nick', 1, { drive_result: 'Hit' }),
+      score('nick', 2, { drive_result: 'Left' }),
+      score('ron', 3, { drive_result: 'Hit' })
+    ], [
+      shot(1, 'Driver'), shot(1, '3 wood'), shot(2, 'Driver'), shot(3, 'Driver'), shot(4, '7 iron'),
+      // The tee club is not known on a hole whose first shot has none
+      shot(5, null), shot(5, 'PW'), shot(6, 'Putter')
+    ])
+    expect(nick.teeClubs).toEqual([
+      { club: 'Driver', holes: 3, rated: 2, hit: 1 },
+      { club: '7 iron', holes: 1, rated: 0, hit: 0 }
+    ])
+    expect(ron.teeClubs).toEqual([])
+    expect(roundStats(PLAYERS, [], [shot(1, 'Driver')]).map((entry) => entry.hasAny)).toEqual([false, true])
+  })
 })

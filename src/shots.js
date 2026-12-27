@@ -19,21 +19,52 @@ export function bestReading(readings, now) {
     .reduce((best, reading) => (!best || reading.accuracy <= best.accuracy ? reading : best), null)
 }
 
+// A shot can be logged by club alone, with no position
+export const hasPlace = (shot) => shot.lat != null
+
 // One hole's marks in the order they were made. yards is the total distance to the next mark:
-// none for the last mark, a putt, or when the ball was moved before the next one.
+// none for the last mark, a putt, when the ball was moved before the next one, or when either
+// one has no position.
 export function measureHole(shots) {
   const marks = [...shots].sort((a, b) => Date.parse(a.marked_at) - Date.parse(b.marked_at) || (a.id < b.id ? -1 : 1))
   return marks.map((shot, index) => {
     const next = marks[index + 1]
-    const measured = next && !next.after_drop && !isPutter(shot.club)
+    const measured = next && !next.after_drop && !isPutter(shot.club) && hasPlace(shot) && hasPlace(next)
     return {
       ...shot,
       number: index + 1,
       yards: measured ? distanceYards(shot, next) : null,
       worstAccuracy: measured ? Math.max(Number(shot.accuracy_m), Number(next.accuracy_m)) : null,
-      weak: gradeAccuracy(Number(shot.accuracy_m)) === 'weak'
+      weak: hasPlace(shot) && gradeAccuracy(Number(shot.accuracy_m)) === 'weak'
     }
   })
+}
+
+export const shotsToGreen = (marks) => marks.filter((shot) => !isPutter(shot.club))
+
+// What to call a shot by its place in the list: Tee, 2nd, 3rd
+export function shotName(index) {
+  if (index === 0) return 'Tee'
+  const number = index + 1
+  const teen = number % 100 >= 11 && number % 100 <= 13
+  return `${number}${(!teen && { 1: 'st', 2: 'nd', 3: 'rd' }[number % 10]) || 'th'}`
+}
+
+// The player's bag without the putter, or a standard set until they list one
+export function pickableClubs(bag) {
+  const clubs = (bag || []).map((row) => row.club).filter((club) => !isPutter(club))
+  return clubs.length ? clubs : STARTER_CLUBS.filter((club) => !isPutter(club))
+}
+
+// When a club logged now was hit, as far as the order goes: after the shots already there, but
+// before any putt, since the clubs are often filled in on the green. marks are in order.
+export function nextMarkTime(marks, now) {
+  const time = (shot) => Date.parse(shot.marked_at)
+  const putt = marks.findIndex((shot) => isPutter(shot.club))
+  const before = putt === -1 ? marks[marks.length - 1] : marks[putt - 1]
+  let at = before ? Math.max(now, time(before) + 1) : now
+  if (putt !== -1) at = before ? (time(before) + time(marks[putt])) / 2 : time(marks[putt]) - 60000
+  return new Date(at).toISOString()
 }
 
 // Halfway between neighbors where the position falls between two values
