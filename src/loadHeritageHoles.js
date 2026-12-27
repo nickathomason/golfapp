@@ -2,10 +2,10 @@ import { supabase } from './supabaseClient'
 import {
   HERITAGE_COURSE_NAME,
   HERITAGE_HOLES,
-  cardFromLiveCourseRows,
-  mergeHeritageCard
+  cardFromLiveCourseRows
 } from './heritage'
 
+// The card saved in Supabase, or the built-in one when all 18 holes can't be read from there
 export async function loadHeritageHoles() {
   const { data: courseRows } = await supabase.from('courses').select('id, name')
   const heritageCourse = (courseRows || []).find(
@@ -31,10 +31,5 @@ export async function loadHeritageHoles() {
     }
   }
 
-  const [{ data: holeRows, error: holeError }, { data: yardRows, error: yardError }] = await Promise.all([
-    supabase.from('course_holes').select('hole, par, stroke_index').eq('course_id', heritageCourse.id),
-    supabase.from('course_tee_yards').select('tee_set, hole, yards').eq('course_id', heritageCourse.id)
-  ])
-  if (!holeError && !yardError) return mergeHeritageCard(holeRows, yardRows)
   return HERITAGE_HOLES
 }

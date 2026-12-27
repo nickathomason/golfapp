@@ -4,12 +4,11 @@ import {
   HERITAGE_COURSE_NAME,
   HERITAGE_HOLES,
   HERITAGE_TEE_OPTIONS,
-  cardFromLiveCourseRows,
-  mergeHeritageCard,
   parseStrokeInput,
   sumHoleScores,
   yardsForTee
 } from '../heritage'
+import { loadHeritageHoles } from '../loadHeritageHoles'
 
 function scoreKey(playerId, hole) {
   return `${playerId}:${hole}`
@@ -133,7 +132,7 @@ export default function HeritageScorecard({ round, me, canManage, onScoresChange
       setLoading(true)
       setMessage(null)
 
-      const [{ data: playerRows, error: playerError }, { data: scoreRows, error: scoreError }, { data: courseRows }] = await Promise.all([
+      const [{ data: playerRows, error: playerError }, { data: scoreRows, error: scoreError }, nextHoles] = await Promise.all([
         supabase
           .from('round_players')
           .select('player_id, profiles(display_name)')
@@ -142,9 +141,7 @@ export default function HeritageScorecard({ round, me, canManage, onScoresChange
           .from('scores')
           .select('player_id, hole, strokes')
           .eq('round_id', round.id),
-        supabase
-          .from('courses')
-          .select('id, name')
+        loadHeritageHoles()
       ])
 
       if (cancelled) return
@@ -168,39 +165,6 @@ export default function HeritageScorecard({ round, me, canManage, onScoresChange
         const key = scoreKey(row.player_id, row.hole)
         nextSaved[key] = row.strokes
         nextDrafts[key] = String(row.strokes)
-      }
-
-      const heritageCourse = (courseRows || []).find(
-        (course) => String(course.name || '').trim().toLowerCase() === HERITAGE_COURSE_NAME.toLowerCase()
-      )
-
-      let nextHoles = HERITAGE_HOLES
-      if (heritageCourse) {
-        const { data: liveHoleRows, error: liveHoleError } = await supabase
-          .from('course_holes')
-          .select('id, hole_number, par, handicap')
-          .eq('course_id', heritageCourse.id)
-
-        if (!liveHoleError && liveHoleRows?.length === 18) {
-          const [{ data: teeRows, error: teeError }, { data: yardRows, error: yardError }] = await Promise.all([
-            supabase.from('course_tees').select('id, tee_name, color').eq('course_id', heritageCourse.id),
-            supabase
-              .from('course_hole_yardages')
-              .select('course_hole_id, course_tee_id, yardage')
-              .in('course_hole_id', liveHoleRows.map((hole) => hole.id))
-          ])
-          if (!teeError && !yardError) {
-            nextHoles = cardFromLiveCourseRows(liveHoleRows, teeRows, yardRows) || HERITAGE_HOLES
-          }
-        } else {
-          const [{ data: holeRows, error: holeError }, { data: yardRows, error: yardError }] = await Promise.all([
-            supabase.from('course_holes').select('hole, par, stroke_index').eq('course_id', heritageCourse.id),
-            supabase.from('course_tee_yards').select('tee_set, hole, yards').eq('course_id', heritageCourse.id)
-          ])
-          if (!holeError && !yardError) {
-            nextHoles = mergeHeritageCard(holeRows, yardRows)
-          }
-        }
       }
 
       if (cancelled) return
