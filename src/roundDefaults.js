@@ -2,12 +2,13 @@ import { HERITAGE_COURSE_NAME } from './heritage'
 
 export const DRIVE_RESULTS = ['Hit', 'Left', 'Right', 'Short', 'Long', 'Miss-hit', 'Far left', 'Far right']
 
+// short is the label under each counter, where its group is already named
 export const SHOT_COUNTS = [
-  { key: 'fairway_bunker', label: 'Fairway bunker' },
-  { key: 'greenside_bunker', label: 'Green side' },
-  { key: 'hazard_water', label: 'Hazard / water' },
-  { key: 'drop_shots', label: 'Drop shot' },
-  { key: 'out_of_bounds', label: 'Out of bounds' }
+  { key: 'fairway_bunker', label: 'Fairway bunker', short: 'Fairway' },
+  { key: 'greenside_bunker', label: 'Green side', short: 'Green side' },
+  { key: 'hazard_water', label: 'Hazard / water', short: 'Hazard, water' },
+  { key: 'drop_shots', label: 'Drop shot', short: 'Drop shot' },
+  { key: 'out_of_bounds', label: 'Out of bounds', short: 'Out of bounds' }
 ]
 
 export const DEFAULT_FOURSOME = [
