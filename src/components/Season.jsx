@@ -7,7 +7,7 @@ const VIEWS = [
   { view: 'game', label: 'My game' }
 ]
 
-export default function Season({ me }) {
+export default function Season({ me, initialFilter }) {
   const [current, setCurrent] = useState('totals')
   return (
     <div className="space-y-4">
@@ -26,11 +26,11 @@ export default function Season({ me }) {
           </button>
         ))}
       </div>
-      {current === 'totals' && <Summary />}
+      {current === 'totals' && <Summary initialFilter={initialFilter} />}
       {current === 'game' && (me ? (
         <PlayerStats key={me.id} playerId={me.id} name={me.display_name} isMe />
       ) : (
-        <p className="bg-white p-4 rounded-2xl shadow text-sm text-gray-600">Your profile has not loaded yet. Check the Rounds tab.</p>
+        <p className="bg-white p-4 rounded-2xl shadow text-sm text-gray-600">Your profile has not loaded yet. Check the Home tab.</p>
       ))}
     </div>
   )

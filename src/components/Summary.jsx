@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
 import { formatMoney } from '../money'
 
-export default function Summary() {
+export default function Summary({ initialFilter = 'all' }) {
   const [playerTotals, setPlayerTotals] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
-  const [timeFilter, setTimeFilter] = useState('all') // all, ytd, mtd, custom
+  const [timeFilter, setTimeFilter] = useState(initialFilter) // all, ytd, mtd, custom
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 

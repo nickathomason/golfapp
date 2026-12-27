@@ -20,3 +20,42 @@
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
+
+/* The visible height, so a phone's address bar never hides the buttons */
+.photo-page {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Keeps the greeting readable on the sky, and the buttons readable on the grass */
+.home-shade {
+  background:
+    linear-gradient(to bottom, rgba(253, 246, 228, 0.88) 0, rgba(253, 246, 228, 0.7) 9rem, rgba(253, 246, 228, 0) 15rem),
+    linear-gradient(to top, rgba(6, 32, 26, 0.95) 0, rgba(6, 32, 26, 0.82) 12rem, rgba(6, 32, 26, 0) 22rem);
+}
+
+.auth-photo {
+  background:
+    linear-gradient(to bottom, rgba(255, 247, 250, 0.75) 0, rgba(255, 247, 250, 0) 9rem),
+    url('/courses/heritage/hole-18.jpg') 82% 50% / cover no-repeat #dfe3df;
+}
+
+/* Small phones: the greeting reaches down into the trees, so the sky wash follows it */
+@media (max-height: 620px) {
+  .home-shade {
+    background:
+      linear-gradient(to bottom, rgba(253, 246, 228, 0.92) 0, rgba(253, 246, 228, 0.86) 10.5rem, rgba(253, 246, 228, 0) 14.5rem),
+      linear-gradient(to top, rgba(6, 32, 26, 0.95) 0, rgba(6, 32, 26, 0.85) 13rem, rgba(6, 32, 26, 0) 19rem);
+  }
+}
+
+/* A phone on its side has no room for sky and grass, so everything is light on dark */
+@media (max-height: 480px) {
+  .home-shade {
+    background: rgba(6, 32, 26, 0.8);
+  }
+
+  .home-greeting {
+    color: #fff;
+  }
+}

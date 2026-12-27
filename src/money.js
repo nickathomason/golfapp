@@ -6,3 +6,8 @@ export function formatMoney(amount) {
   if (cents < 0) return `−${dollars}`
   return dollars
 }
+
+// For tight spaces: whole dollars lose their cents, so +$15 but +$16.67
+export function formatMoneyShort(amount) {
+  return formatMoney(amount).replace(/\.00$/, '')
+}

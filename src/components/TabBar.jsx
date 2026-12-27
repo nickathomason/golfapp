@@ -1,11 +1,11 @@
 const ICONS = {
-  rounds: 'M7 21V3l10 4-10 4M4 21h9',
+  rounds: 'M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5',
   summary: 'M5 21V11m7 10V4m7 17v-7',
   players: 'M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm11.5 9v-1a4 4 0 0 0-3-3.9M15.5 4.2a3.5 3.5 0 0 1 0 6.6'
 }
 
 const TABS = [
-  { view: 'rounds', label: 'Rounds' },
+  { view: 'rounds', label: 'Home' },
   { view: 'summary', label: 'Season' },
   { view: 'players', label: 'Players' }
 ]

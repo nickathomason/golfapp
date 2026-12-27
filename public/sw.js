@@ -4,6 +4,7 @@ const CACHE = 'golf-tracker'
 const PAGE = '/'
 const SLOW_NETWORK_MS = 4000
 const HOLE_CACHE_LIMIT = 4
+const KEEP_PHOTOS = ['/courses/heritage/hole-08.jpg', '/courses/heritage/hole-18.jpg'] // home and sign-in
 
 // Store the page plus the scripts and styles it uses, and drop those from older builds.
 async function savePage(response) {
@@ -23,7 +24,10 @@ async function savePage(response) {
 async function rememberPhoto(request, response) {
   const cache = await caches.open(CACHE)
   await cache.put(request, response)
-  const holeRequests = (await cache.keys()).filter((saved) => new URL(saved.url).pathname.startsWith('/courses/heritage/'))
+  const holeRequests = (await cache.keys()).filter((saved) => {
+    const { pathname } = new URL(saved.url)
+    return pathname.startsWith('/courses/heritage/') && !KEEP_PHOTOS.includes(pathname)
+  })
   const extra = holeRequests.length - HOLE_CACHE_LIMIT
   for (const stale of holeRequests.slice(0, Math.max(0, extra))) await cache.delete(stale)
 }
