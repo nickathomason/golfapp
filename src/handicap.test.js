@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { courseHandicap, parseIndex } from './handicap'
-import { HERITAGE_COURSE_NAME } from './heritage'
+import { HERITAGE_COURSE_NAME, HERITAGE_TEE_OPTIONS } from './heritage'
 import { DEFAULT_FOURSOME } from './roundDefaults'
 
 const at = (index, tee, course = HERITAGE_COURSE_NAME) => courseHandicap(index, tee, course)
@@ -11,7 +11,11 @@ describe('courseHandicap', () => {
   })
 
   it('gives more strokes from longer tees', () => {
-    expect(['Red', 'White', 'Member', 'Blue'].map((tee) => at('20.9', tee))).toEqual([12, 21, 23, 24])
+    expect(['Red', 'White', 'Member', 'Blue', 'Black'].map((tee) => at('20.9', tee))).toEqual([12, 21, 23, 24, 27])
+  })
+
+  it('knows every Heritage tee', () => {
+    for (const tee of HERITAGE_TEE_OPTIONS) expect(at('10', tee)).not.toBeNull()
   })
 
   it('takes strokes from very good players', () => {
@@ -24,7 +28,7 @@ describe('courseHandicap', () => {
   })
 
   it('leaves it to the player when it cannot know', () => {
-    expect(at('20.9', 'Black')).toBeNull()
+    expect(at('20.9', 'Mixed')).toBeNull()
     expect(at('20.9', 'White', 'Pine Hills')).toBeNull()
     for (const typed of ['', null, undefined, '+', '-', 'abc', '209']) expect(at(typed, 'White')).toBeNull()
   })

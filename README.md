@@ -7,7 +7,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Authentication**: Email and password login, with password reset. The sign-in screen does not offer new accounts.
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
-- **Handicap calculator**: At Heritage, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings for Blue, Member, White and Red)
+- **Handicap calculator**: At Heritage, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings for all five tees)
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap and the next hole button always in reach. A tee shot, putts or a note entered before the score stay on the phone until the score is in
 - **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the scoring controls on dark cards that stay readable in sunlight. Other courses keep the plain scoring layout
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns

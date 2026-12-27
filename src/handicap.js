@@ -1,7 +1,8 @@
 import { HERITAGE_HOLES, isHeritageCourse } from './heritage'
 
-// Men's ratings from the Heritage scorecard. Black has none here, so its handicap is typed in.
+// Men's ratings from the Heritage scorecard
 const HERITAGE_RATINGS = {
+  Black: { rating: 73.1, slope: 138 },
   Blue: { rating: 71.2, slope: 135 },
   Member: { rating: 70.1, slope: 133 },
   White: { rating: 68.6, slope: 131 },
