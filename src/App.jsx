@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
-import Summary from './components/Summary'
+import Season from './components/Season'
 import Players from './components/Players'
 import HeritageScorecard from './components/HeritageScorecard'
 import RoundSetup from './components/RoundSetup'
 import HoleScoring from './components/HoleScoring'
+import MapCourse from './components/MapCourse'
 import ScoreConfirm from './components/ScoreConfirm'
 import RoundsHome from './components/RoundsHome'
 import RoundStats from './components/RoundStats'
@@ -16,7 +17,9 @@ import { CATEGORY_ORDER, getCategoryLabel } from './categories'
 import { isHeritageCourse } from './heritage'
 import { formatMoney } from './money'
 import { findActiveRound, formatRoundDate } from './rounds'
+import { useCourseMap } from './useCourseMap'
 import { useInstall } from './useInstall'
+import { useShotQueue } from './useShots'
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -396,6 +399,10 @@ function Rounds({ online, onSignOut }) {
   const [loadError, setLoadError] = useState(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [installOpen, setInstallOpen] = useState(false) // opened from the Install app link
+  const [mapping, setMapping] = useState(null) // { hole }, with no hole for the list of all 18
+  const [scoringHole, setScoringHole] = useState(null) // where scoring picks up after mapping
+  const course = useCourseMap(me, online)
+  const shotQueue = useShotQueue(me?.id)
   const install = useInstall()
   const suggestInstall = !installOpen && !install.dismissed && !['installed', 'none'].includes(install.state)
 
@@ -466,6 +473,11 @@ function Rounds({ online, onSignOut }) {
     setHudFailed(false)
   }, [selected?.id, selected?.phase, showAdmin, currentView])
 
+  // Scoring reads this once, as it opens
+  useEffect(() => {
+    if (!mapping) setScoringHole(null)
+  }, [mapping])
+
   useEffect(() => {
     setInstallOpen(false)
   }, [selected?.id, settingUp, currentView])
@@ -473,7 +485,9 @@ function Rounds({ online, onSignOut }) {
   const heritageScoring = Boolean(
     selected && selected.phase === 'scoring' && !showAdmin && isHeritageCourse(selected.course)
   )
-  const hudScoring = heritageScoring && !hudFailed && currentView === 'rounds'
+  const hudScoring = heritageScoring && !hudFailed && !mapping && currentView === 'rounds'
+
+  const openMapAt = course.isMapper && heritageScoring ? (hole) => setMapping({ hole }) : null
 
   const setPhase = (phase) => {
     setSelected((prev) => ({ ...prev, phase }))
@@ -483,10 +497,10 @@ function Rounds({ online, onSignOut }) {
   return (
     <div className="space-y-4">
       {/* Summary View */}
-      {currentView === 'summary' && <Summary />}
+      {currentView === 'summary' && <Season me={me} />}
 
       {/* Players View */}
-      {currentView === 'players' && <Players currentUser={me} />}
+      {currentView === 'players' && <Players currentUser={me} shotQueue={shotQueue} />}
 
       {/* Rounds View: one thing at a time, so a phone never has to scroll past a list to reach the round */}
       {currentView === 'rounds' && (
@@ -508,6 +522,17 @@ function Rounds({ online, onSignOut }) {
             </div>
           ) : !me || !rounds ? (
             <div className="p-4 bg-white rounded-2xl shadow text-sm text-gray-600">Loading rounds…</div>
+          ) : mapping ? (
+            <MapCourse
+              course={course}
+              playerId={me.id}
+              startHole={mapping.hole}
+              backLabel={selected ? 'Scoring' : 'Rounds'}
+              onBack={(hole) => {
+                setScoringHole(hole || mapping.hole)
+                setMapping(null)
+              }}
+            />
           ) : settingUp ? (
             <div className="p-4 bg-white rounded-2xl shadow">
               <RoundSetup
@@ -526,6 +551,7 @@ function Rounds({ online, onSignOut }) {
               me={me}
               onOpen={openRound}
               onStart={() => setSettingUp(true)}
+              onMap={course.isMapper ? () => setMapping({ hole: null }) : null}
               installCard={suggestInstall && <InstallCard install={install} />}
             />
           ) : hudScoring ? (
@@ -538,6 +564,11 @@ function Rounds({ online, onSignOut }) {
               onBack={() => setSelected(null)}
               onEdit={() => setShowAdmin(true)}
               onHudChange={handleHudChange}
+              startHole={scoringHole}
+              courseFeatures={course.features}
+              holeNotes={course.notes}
+              shotQueue={shotQueue}
+              onMap={openMapAt}
             />
           ) : (
             <div className="p-3 sm:p-4 bg-white rounded-2xl shadow space-y-3">
@@ -578,6 +609,11 @@ function Rounds({ online, onSignOut }) {
                   canManage={canManage}
                   onPhaseChange={setPhase}
                   allowHud={false}
+                  startHole={scoringHole}
+                  courseFeatures={course.features}
+                  holeNotes={course.notes}
+                  shotQueue={shotQueue}
+                  onMap={openMapAt}
                 />
               ) : selected.phase === 'confirm' ? (
                 <ScoreConfirm
@@ -643,7 +679,7 @@ function Rounds({ online, onSignOut }) {
       )}
 
       {/* Kept off the round and setup screens, where it is never what someone is looking for */}
-      {!(currentView === 'rounds' && (selected || settingUp)) && (
+      {!(currentView === 'rounds' && (selected || settingUp || mapping)) && (
         <div className="max-w-2xl mx-auto space-y-4">
           <p className="text-sm text-gray-600 text-center">
             {me ? `Signed in as ${me.display_name}. ` : ''}

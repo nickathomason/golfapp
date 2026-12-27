@@ -9,12 +9,18 @@ import { firstOpenHole } from '../rounds'
 import { profilePhotoUrl } from '../profilePhotos'
 import { playerProgress, scoreKey } from '../scoring'
 import { isNetworkError } from '../scoreSync'
+import { useAdvice } from '../useAdvice'
 import { useGreenies } from '../useGreenies'
+import { usePins } from '../usePins'
 import { useRoundScores } from '../useRoundScores'
 import HoleHud from './HoleHud'
+import HoleInfo from './HoleInfo'
 import PlayerHoleRow from './PlayerHoleRow'
 import RoundLeaderboard from './RoundLeaderboard'
+import ShotTracker from './ShotTracker'
+import Yardages from './Yardages'
 
+const NO_FEATURES = []
 const STATS_OPEN_KEY = 'golf.statsOpen'
 const NO_SCORE = {
   strokes: null,
@@ -39,10 +45,10 @@ function readStatsOpen() {
   }
 }
 
-export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true }) {
+export default function HoleScoring({ round, me, canManage, onPhaseChange, onBack, onEdit, onHudChange, allowHud = true, startHole = null, onMap = null, courseFeatures = NO_FEATURES, holeNotes = {}, shotQueue = null }) {
   const [players, setPlayers] = useState([])
   const [holes, setHoles] = useState(HERITAGE_HOLES)
-  const [holeNumber, setHoleNumber] = useState(null)
+  const [holeNumber, setHoleNumber] = useState(startHole)
   const [message, setMessage] = useState(null)
   const [statsOpen, setStatsOpen] = useState(readStatsOpen)
   const [confirmingFinish, setConfirmingFinish] = useState(false)
@@ -50,6 +56,8 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const [failedSrc, setFailedSrc] = useState(null)
   const scores = useRoundScores(round.id)
   const greenies = useGreenies(round.id)
+  const adviceAllowed = useAdvice(round)
+  const { pins, setPin, refused: pinRefused } = usePins(round.id, me?.id)
   const topRef = useRef(null)
   const holeButtons = useRef({})
 
@@ -313,6 +321,12 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         </p>
       ))}
 
+      {adviceAllowed !== null && isHeritageCourse(round.course) && (
+        <p className={`text-sm ${hud ? 'text-white/70' : 'text-gray-600'}`}>
+          Plays-like and caddy advice {adviceAllowed ? 'is on' : 'is off'} for this round.
+        </p>
+      )}
+
       {!canManage && (
         <p className={`text-sm ${hud ? 'text-white/70' : 'text-gray-600'}`}>You can enter your own score. The round manager can enter anyone’s.</p>
       )}
@@ -375,6 +389,35 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     </nav>
   )
 
+  const yardages = isHeritageCourse(round.course) && (
+    <>
+      <Yardages
+        features={courseFeatures}
+        hole={holeNumber}
+        par={hole.par}
+        pin={pins?.[holeNumber]}
+        elevationFeet={holeNotes[holeNumber]?.elevation_change_ft || 0}
+        tone={tone}
+        adviceAllowed={adviceAllowed === true}
+      />
+      <HoleInfo key={holeNumber} hole={holeNumber} note={holeNotes[holeNumber]} pins={pins} onPin={setPin} refused={pinRefused} tone={tone} />
+    </>
+  )
+
+  const shotTracker = players.some((player) => player.player_id === me?.id) && (
+    <ShotTracker queue={shotQueue} round={round} playerId={me.id} hole={holeNumber} tone={tone} />
+  )
+
+  const mapButton = onMap && (
+    <button
+      type="button"
+      className={`min-h-[44px] w-full rounded-lg text-base ${hud ? 'hole-hud-glass' : 'border text-blue-700'}`}
+      onClick={() => onMap(holeNumber)}
+    >
+      Map hole {holeNumber}
+    </button>
+  )
+
   if (hud) {
     return (
       <HoleHud
@@ -420,6 +463,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
             )}
           </div>
 
+          {yardages}
           <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85">
             {HERITAGE_COURSE_NAME} · {heritageNineLabel(holeNumber)}
           </p>
@@ -441,6 +485,8 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
 
           {holeJump}
           {scoringBody}
+          {mapButton}
+          {shotTracker}
         </section>
       </HoleHud>
     )
@@ -460,9 +506,12 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         <p className="mt-1 text-center text-sm" role="status">{saveStatus}</p>
       </div>
 
+      {yardages}
       <RoundLeaderboard board={leaderboard} />
       {holeJump}
       {scoringBody}
+      {mapButton}
+      {shotTracker}
     </section>
   )
 }

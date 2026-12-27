@@ -43,7 +43,7 @@ function resumeLabel(round, hole) {
   return hole ? `Resume at hole ${hole}` : 'Resume round'
 }
 
-export default function RoundsHome({ rounds, me, onOpen, onStart, installCard }) {
+export default function RoundsHome({ rounds, me, onOpen, onStart, onMap, installCard }) {
   const active = findActiveRound(rounds)
   const resumeHole = useResumeHole(active, me)
   const primary = 'w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold'
@@ -72,6 +72,12 @@ export default function RoundsHome({ rounds, me, onOpen, onStart, installCard })
           </>
         )}
       </div>
+
+      {onMap && (
+        <button type="button" className="w-full min-h-[52px] rounded-2xl bg-white px-4 text-left text-base font-medium text-blue-700 shadow" onClick={onMap}>
+          Map the course
+        </button>
+      )}
 
       {installCard}
 

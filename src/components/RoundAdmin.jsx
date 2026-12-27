@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient'
 import { BET_PAYMENT } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
 import { isHeritageCourse, teeOptionsForCourse } from '../heritage'
+import AdviceSwitch from './AdviceSwitch'
 
 const inputClass = 'mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base'
 const cardClass = 'rounded-2xl border p-3 space-y-3'
@@ -127,6 +128,15 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
     if (value !== player.playing_handicap) updatePlayer(player, { playing_handicap: value })
   }
 
+  const setAdvice = async (allowed) => {
+    setMessage(null)
+    const updates = { advice_allowed: allowed }
+    const { error } = await supabase.from('rounds').update(updates).eq('id', round.id)
+    if (error) return fail('The advice setting was not changed', error)
+    if (onRoundUpdated) onRoundUpdated(updates)
+    return undefined
+  }
+
   const saveDetails = async () => {
     setSaving(true)
     setMessage(null)
@@ -180,6 +190,9 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
                   </div>
                 </div>
                 {player.team == null && <p className="text-sm text-amber-800">Pick a team for {name}.</p>}
+                {removing === player.player_id && (
+                  <p className="text-sm text-red-700" role="alert">Removing {name} also deletes any shots they tracked in this round.</p>
+                )}
                 <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
                   <label className="block text-sm font-medium">
                     Tee
@@ -257,6 +270,12 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
           ))}
         </div>
       </section>
+
+      {round.advice_allowed != null && (
+        <section className={cardClass}>
+          <AdviceSwitch on={round.advice_allowed} onChange={setAdvice} />
+        </section>
+      )}
 
       <section className={cardClass}>
         <h3 className="font-bold">Date and course</h3>

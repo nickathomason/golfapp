@@ -12,6 +12,12 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
 - **Live leaderboard**: The scoring screen shows who leads in holes won, AS when everyone is square, and a mark for each hole won or greenie. Each golfer’s card also keeps that running total and those marks under the score
 - **Round stats**: Putts, tee shots, first-putt distance, bunker shots, penalty shots, and notes for each player who tracked them
+- **My game**: The Season tab shows a player’s averages, last five rounds, trend line, and hardest and easiest holes. Tapping someone on the Players tab shows theirs, from rounds you were both in. Figures that need par use Heritage rounds only
+- **Course mapping**: A player you name as mapper stands at each tee, green and hazard to record it, or walks around it to trace it. Works with no signal while the app is open
+- **Live yardages**: Front, middle and back of the green from where you stand, and how far to reach and clear each hazard, on mapped holes
+- **Weather and plays-like**: Temperature and wind for the hole. The round's manager can also allow a plays-like estimate, which the Rules of Golf do not permit, so it starts off
+- **Hole notes and pins**: A lasting note for each hole, typed or pasted in for the whole course, and today's pin shared with everyone in the round
+- **Shot tracking**: Mark your own shots with one tap and see your usual total distance for each club. Only you can see them
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
@@ -29,9 +35,19 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `24_shot_logging.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `28_shot_tracking.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, and `sql/24_shot_logging.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, and `sql/28_shot_tracking.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 28 add course mapping, the plays-like switch, hole notes and pins, and shot tracking. Until each one is run, the app works as before and leaves that feature out.
+
+**Course mappers:** only people you name can map the course and edit its notes. After running `25_course_mapping.sql`, add each one with their sign-in email:
+
+```sql
+insert into course_mappers (course_id, player_id)
+select courses.id, users.id
+from courses, auth.users as users
+where courses.name = 'Heritage Golf Links' and users.email = 'you@example.com'
+on conflict do nothing;
+```
 
 To see which files are recorded, run `select filename, applied_at from schema_migrations order by filename;`.
 
@@ -124,7 +140,7 @@ The deployed site must use HTTPS.
 - **iPhone:** open it in Safari, tap Share (on recent versions, tap ••• by the address first), scroll down to Add to Home Screen, then tap Add. The installed app asks you to sign in again the first time.
 - **Android:** open it in Chrome and tap Install on the Rounds screen, or tap the menu, then Add to Home screen or Install app
 
-The installed app opens without a signal, but loading and saving rounds needs a connection.
+The installed app opens without a signal, but loading a round needs a connection. Keep the app open during a round: yardages, notes, pins, shots and scores then carry on through dead spots, and anything unsent goes when the signal returns.
 
 ### Environment Variables in Production
 
@@ -141,6 +157,14 @@ golf-tracker/
 │   ├── main.jsx                   # React entry point and service worker updates
 │   ├── HoleScoring.jsx            # In components/: hole-by-hole scoring
 │   ├── useRoundScores.js          # Live scores and the offline save queue
+│   ├── seasonStats.js             # Stats over all of a player's rounds
+│   ├── geo.js                     # Distances, bearings and shapes on the ground
+│   ├── gpsPosition.js             # The one location watch the whole app shares
+│   ├── offlineQueue.js            # Keeps unsent changes on the phone until they arrive
+│   ├── holeGeometry.js            # Yardages to greens and hazards
+│   ├── playsLike.js               # Wind, temperature and climb as extra yards
+│   ├── holeNotes.js               # Splits pasted notes by hole
+│   ├── shots.js                   # Shot distances and club averages
 │   ├── installPrompt.js           # Which install help each phone gets
 │   ├── components/                # Setup, scoring, confirm, settle-up, players
 │   └── index.css                  # Global styles (Tailwind)
@@ -152,6 +176,10 @@ golf-tracker/
 │   ├── 22_live_scores.sql                # Live score updates between phones
 │   ├── 23_app_improvements.sql           # Applied-file record, photo storage, close status
 │   ├── 24_shot_logging.sql               # Bunker, penalty, and tee-shot counts
+│   ├── 25_course_mapping.sql             # Mapped tees, greens and hazards, and who may map
+│   ├── 26_round_advice.sql               # Whether a round allows plays-like
+│   ├── 27_hole_knowledge.sql             # Hole notes and each round's pins
+│   ├── 28_shot_tracking.sql              # Each player's own shots and clubs
 │   └── archive/                   # Historical migration files (unused)
 ├── .github/workflows/ci.yml       # Tests and production build on each pull request
 ├── .env.example                   # Environment variables template
@@ -170,6 +198,12 @@ golf-tracker/
 - **round_categories** - Category weights for pot distribution
 - **round_results** - Winners per category per round
 - **points_ledger** - Points transactions and payouts
+- **course_features** - Mapped tees, greens, aim points and hazards for each hole
+- **course_mappers** - Who may map a course and edit its notes
+- **hole_knowledge** - A lasting note and the climb for each hole
+- **round_pins** - Pin position for each hole of a round
+- **shots** - Shots a player marked, readable only by that player
+- **player_clubs** - A player's bag and typed carries, readable only by that player
 
 ## Security
 
@@ -177,6 +211,7 @@ golf-tracker/
 - Users can only access rounds they participate in or created
 - Only a round's creator can edit it, add winners or close it
 - Email, phone, GHIN and notes are visible only to people who have shared a round
+- A player's location stays on their phone, except for the shots and course features they choose to save. Weather requests use the green's position to about half a mile, never the player's
 - Email and password authentication via Supabase Auth
 - Environment variables protected by `.gitignore`
 
