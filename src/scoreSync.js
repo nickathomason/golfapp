@@ -1,5 +1,41 @@
 import { scoreKey } from './scoring'
 
+export const EMPTY_ROW = {
+  strokes: null,
+  putts: null,
+  drive_result: null,
+  first_putt_feet: null,
+  fairway_bunker: null,
+  greenside_bunker: null,
+  hazard_water: null,
+  drop_shots: null,
+  out_of_bounds: null,
+  note: ''
+}
+const STATS = Object.keys(EMPTY_ROW).filter((field) => field !== 'strokes')
+const isBlank = (value) => value == null || String(value).trim() === ''
+
+export const hasStats = (row) => STATS.some((field) => !isBlank(row[field]))
+
+// A draft is what this phone has for a hole that had no score yet: a tee shot, putts, a note.
+// These are the parts of it that the saved row still has blank.
+export function draftChanges(row, draft) {
+  return Object.fromEntries(STATS
+    .filter((field) => isBlank(row[field]) && !isBlank(draft[field]))
+    .map((field) => [field, draft[field]]))
+}
+
+// Puts drafts back over the rows. A score entered on another phone keeps this phone's stats,
+// and anything that phone filled in as well stays as it was saved.
+export function withDrafts(rows, drafts) {
+  const next = { ...rows }
+  for (const [key, draft] of Object.entries(drafts)) {
+    const row = rows[key]
+    next[key] = row?.strokes != null ? { ...row, ...draftChanges(row, draft) } : { ...EMPTY_ROW, ...draft }
+  }
+  return next
+}
+
 export function rowFromDb(row) {
   return {
     strokes: row.strokes ?? null,
@@ -62,6 +98,11 @@ export function isNetworkError(message) {
 // with no signal does not lose them. A value of null is a cleared score.
 export function createPendingStore(storage, roundId) {
   return createPendingRows(storage, `golf.unsentScores.${roundId}`)
+}
+
+// Stats entered before the score, kept until there is a score to save them with.
+export function createDraftStore(storage, roundId) {
+  return createPendingRows(storage, `golf.draftStats.${roundId}`)
 }
 
 // The same for anything saved by key. set() says whether the phone kept it.

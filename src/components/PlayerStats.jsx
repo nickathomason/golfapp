@@ -109,7 +109,7 @@ export default function PlayerStats({ playerId, name, isMe }) {
     )
   }
 
-  const howToRecord = 'To record putts, tee shots, bunkers and penalties, tap “Add putts, tee shot or a note” under a player’s name while scoring.'
+  const howToRecord = 'To record putts, tee shots, bunkers and penalties, tap “Putts, tee shot, note” under a player’s name while scoring.'
   if (season.rounds === 0) {
     return (
       <div className={cardClass}>

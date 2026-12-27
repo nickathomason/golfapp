@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { greenieCategoryByHole, holeResult, strokesGiven, strokesOnHole } from '../bets'
-import { HERITAGE_COURSE_NAME, HERITAGE_HOLES, isHeritageCourse, yardsForTee } from '../heritage'
+import { HERITAGE_HOLES, isHeritageCourse, yardsForTee } from '../heritage'
 import { holesWonLeaderboard } from '../leaderboard'
-import { heritageNineLabel, holeImageUrl, nearbyHoleNumbers, preloadHoleImages } from '../holeImages'
+import { holeImageUrl, nearbyHoleNumbers, preloadHoleImages } from '../holeImages'
 import { loadHeritageHoles } from '../loadHeritageHoles'
 import { firstOpenHole } from '../rounds'
 import { profilePhotoUrl } from '../profilePhotos'
@@ -18,12 +18,14 @@ import ClubLog from './ClubLog'
 import HoleHud from './HoleHud'
 import HoleInfo from './HoleInfo'
 import PlayerHoleRow from './PlayerHoleRow'
-import RoundLeaderboard from './RoundLeaderboard'
+import ScoringBar from './ScoringBar'
 import ShotTracker from './ShotTracker'
 import Yardages from './Yardages'
 
 const NO_FEATURES = []
 const STATS_OPEN_KEY = 'golf.statsOpen'
+// The Next button stays put, so a second quick tap would skip a hole, or finish the round from 17
+const DOUBLE_TAP_MS = 600
 const NO_SCORE = {
   strokes: null,
   putts: null,
@@ -65,6 +67,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const [trackingMode, setTrackingMode] = useTracking()
   const topRef = useRef(null)
   const holeButtons = useRef({})
+  const movedAt = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -123,7 +126,8 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const result = holeResult(players, scores.rows, hole, strokes)
   const greenieCategory = greenieCategoryByHole(holes)[hole.hole]
   const greenieWinner = greenieCategory ? greenies.winners[greenieCategory] : null
-  const headerYards = yardsForTee(hole, round.tee_set)
+  const greenieOpen = Boolean(greenieCategory) && greenies.active.includes(greenieCategory)
+  const headerYards = yardsForTee(hole, players.find((player) => player.player_id === me?.id)?.tee || round.tee_set)
   const leaderboard = useMemo(
     () => holesWonLeaderboard(players, scores.rows, holes, greenies.winners),
     [players, scores.rows, holes, greenies.winners]
@@ -151,11 +155,16 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   }, [hud, holeNumber, holes.length, round.course])
 
   const goToHole = (nextHole) => {
+    movedAt.current = Date.now()
     scores.flush()
     setConfirmingFinish(false)
     setMessage(null)
     setHoleNumber(nextHole)
     topRef.current?.scrollIntoView({ block: 'start' })
+  }
+
+  const settled = (action) => () => {
+    if (Date.now() - movedAt.current > DOUBLE_TAP_MS) action()
   }
 
   const toggleStats = (playerId) => {
@@ -229,10 +238,9 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
       : <p className="text-sm text-gray-600">Loading hole scoring…</p>
   }
 
-  const arrowClass = hud
-    ? 'min-h-[44px] min-w-[44px] rounded-full text-3xl leading-none text-white disabled:opacity-30'
-    : 'min-h-[44px] min-w-[44px] rounded-lg text-3xl leading-none disabled:opacity-30'
+  const arrowClass = 'min-h-[44px] min-w-[44px] rounded-lg text-3xl leading-none disabled:opacity-30'
   const tone = hud ? 'hud' : 'light'
+  const noteClass = `text-sm ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2 text-white' : 'text-gray-600'}`
 
   const scoringBody = (
     <>
@@ -257,7 +265,6 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
           </button>
         </div>
       ))}
-      {message && <p className={`text-sm ${hud ? 'text-red-200' : 'text-red-700'}`} role="alert">{message}</p>}
 
       <ul className="space-y-2">
         {players.map((player) => {
@@ -289,6 +296,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
                   tone={tone}
                 />
               )}
+              greenie={greenieOpen && (canManage || greenieWinner === player.player_id) ? {
+                won: greenieWinner === player.player_id,
+                onChoose: canManage ? () => greenies.choose(greenieCategory, greenieWinner === player.player_id ? null : player.player_id) : null
+              } : null}
               tone={tone}
             />
           )
@@ -296,7 +307,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
       </ul>
 
       {(players.some((player) => strokesHere(player) > 0) || result.decided) && (
-        <p className={`text-sm ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2 text-white/85' : 'text-gray-700'}`}>
+        <p className={`text-sm ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2 text-white' : 'text-gray-700'}`}>
           {players.some((player) => strokesHere(player) > 0) && (
             <><span className={hud ? 'text-lime-300' : 'text-emerald-700'} aria-hidden="true">●</span> gets a stroke on this hole. </>
           )}
@@ -306,50 +317,21 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         </p>
       )}
 
-      {greenieCategory && greenies.active.includes(greenieCategory) && (canManage ? (
-        <fieldset className={hud ? 'hole-hud-glass rounded-3xl p-3' : 'rounded-2xl border bg-white p-3'}>
-          <legend className={`px-1 text-sm font-medium ${hud ? 'text-white' : ''}`}>Greenie</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {players.map((player) => {
-              const selected = greenieWinner === player.player_id
-              return (
-                <button
-                  key={player.player_id}
-                  type="button"
-                  aria-pressed={selected}
-                  aria-label={`${player.name} wins the greenie`}
-                  onClick={() => greenies.choose(greenieCategory, selected ? null : player.player_id)}
-                  className={`min-h-[44px] rounded-lg border px-2 py-2 text-base ${
-                    hud
-                      ? selected ? 'bg-lime-400 text-emerald-950 border-lime-400' : 'border-white/20 bg-white/10 text-white'
-                      : selected ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white'
-                  }`}
-                >
-                  {player.name}
-                </button>
-              )
-            })}
-          </div>
-          {greenies.error && <p className={`mt-2 text-sm ${hud ? 'text-red-200' : 'text-red-700'}`} role="alert">{greenies.error}</p>}
-        </fieldset>
-      ) : greenieWinner && (
-        <p className={`text-sm ${hud ? 'text-white/80' : 'text-gray-700'}`}>
-          Greenie: {players.find((player) => player.player_id === greenieWinner)?.name}
-        </p>
-      ))}
-
-      {adviceAllowed !== null && isHeritageCourse(round.course) && (
-        <p className={`text-sm ${hud ? 'text-white/70' : 'text-gray-600'}`}>
-          Plays-like and caddy advice {adviceAllowed ? 'is on' : 'is off'} for this round.
-        </p>
+      {greenieOpen && greenies.error && (
+        <p className={`text-sm ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2 text-red-200' : 'text-red-700'}`} role="alert">{greenies.error}</p>
       )}
 
-      {!canManage && (
-        <p className={`text-sm ${hud ? 'text-white/70' : 'text-gray-600'}`}>You can enter your own score. The round manager can enter anyone’s.</p>
-      )}
+      {adviceAllowed && isHeritageCourse(round.course) && <p className={noteClass}>Plays-like and caddy advice is on for this round.</p>}
 
+      {!canManage && <p className={noteClass}>You can enter your own score. The round manager can enter anyone’s.</p>}
+    </>
+  )
+
+  const next = (
+    <>
+      {message && <p className={`order-first basis-full text-sm ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2 text-red-200' : 'text-red-700'}`} role="alert">{message}</p>}
       {confirmingFinish ? (
-        <div className={`rounded-lg p-3 space-y-3 ${hud ? 'hole-hud-glass' : 'border border-amber-300 bg-amber-50'}`}>
+        <div className={`order-first basis-full space-y-3 rounded-lg p-3 ${hud ? 'hole-hud-glass' : 'border border-amber-300 bg-amber-50'}`}>
           <p className="text-base">
             {holesMissing.length === 1 ? 'Hole' : 'Holes'} {holesMissing.join(', ')} {holesMissing.length === 1 ? 'is' : 'are'} missing a score. Finish anyway?
           </p>
@@ -363,21 +345,21 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
           </div>
         </div>
       ) : holeNumber < holes.length ? (
-        <button type="button" className={`w-full min-h-[52px] rounded-xl px-3 py-3 text-lg font-semibold ${hud ? 'bg-lime-400 text-emerald-950' : 'bg-emerald-800 text-white'}`} onClick={() => goToHole(holeNumber + 1)}>
+        <button type="button" className={`min-h-[52px] flex-1 rounded-xl px-3 text-lg font-semibold ${hud ? 'bg-lime-400 text-emerald-950' : 'bg-emerald-800 text-white'}`} onClick={settled(() => goToHole(holeNumber + 1))}>
           Next: hole {holeNumber + 1}
         </button>
       ) : canManage ? (
-        <button type="button" className={`w-full min-h-[52px] rounded-xl px-3 py-3 text-lg font-semibold disabled:opacity-50 ${hud ? 'bg-lime-400 text-emerald-950' : 'bg-emerald-800 text-white'}`} disabled={finishing} onClick={askToFinish}>
+        <button type="button" className={`min-h-[52px] flex-1 rounded-xl px-3 text-lg font-semibold disabled:opacity-50 ${hud ? 'bg-lime-400 text-emerald-950' : 'bg-emerald-800 text-white'}`} disabled={finishing} onClick={settled(askToFinish)}>
           {finishing ? 'Finishing…' : 'Finish round'}
         </button>
       ) : (
-        <p className={`text-base text-center ${hud ? 'text-white/80' : 'text-gray-700'}`}>That’s 18. The round manager finishes the round.</p>
+        <p className={`basis-full text-center text-base ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2' : 'text-gray-700'}`}>That’s 18. The round manager finishes the round.</p>
       )}
     </>
   )
 
   const holeJump = (
-    <nav className="flex gap-1 overflow-x-auto pb-1" aria-label="Jump to a hole">
+    <nav className="flex shrink-0 gap-1 overflow-x-auto pb-1" aria-label="Jump to a hole">
       {holes.map((row) => {
         const current = row.hole === holeNumber
         const done = holesDone.has(row.hole)
@@ -393,7 +375,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
               hud
                 ? current
                   ? 'bg-lime-400 text-emerald-950 border-lime-400'
-                  : done ? 'bg-white/20 text-white border-white/20' : 'bg-white/10 text-white/80 border-white/15'
+                  : done ? 'border-lime-300/50 bg-emerald-900/95 text-white' : 'border-white/20 bg-emerald-950/85 text-white'
                 : current
                   ? 'bg-emerald-900 text-white border-emerald-900'
                   : done ? 'bg-emerald-100 text-emerald-900 border-emerald-200' : 'bg-white text-gray-700'
@@ -406,9 +388,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     </nav>
   )
 
-  const yardages = isHeritageCourse(round.course) && (
+  const heritage = isHeritageCourse(round.course)
+  const holeInfo = (
     <>
-      <Yardages
+      {heritage && <Yardages
         features={courseFeatures}
         hole={holeNumber}
         par={hole.par}
@@ -416,13 +399,19 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         elevationFeet={holeNotes[holeNumber]?.elevation_change_ft || 0}
         tone={tone}
         adviceAllowed={adviceAllowed === true}
-      />
-      <HoleInfo key={holeNumber} hole={holeNumber} note={holeNotes[holeNumber]} pins={pins} onPin={setPin} refused={pinRefused} tone={tone} />
+      />}
+      <HoleInfo key={holeNumber} board={leaderboard} hole={holeNumber} note={heritage ? holeNotes[holeNumber] : null} pins={heritage ? pins : null} onPin={setPin} refused={pinRefused} tone={tone} />
     </>
   )
 
-  const shotTracker = playing && (
-    <ShotTracker mode={trackingMode} onMode={setTrackingMode} store={shots} round={round} playerId={me.id} hole={holeNumber} tone={tone} />
+  const gpsBar = playing && shots.ready && trackingMode === 'gps'
+  const shotTracker = (
+    <>
+      {playing && (
+        <ShotTracker mode={trackingMode} onMode={setTrackingMode} store={shots} round={round} playerId={me.id} hole={holeNumber} tone={tone} next={next} />
+      )}
+      {!gpsBar && <ScoringBar tone={tone}><div className="flex flex-wrap gap-2">{next}</div></ScoringBar>}
+    </>
   )
 
   const mapButton = onMap && (
@@ -442,7 +431,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         imageAlt={`Heritage Golf Links hole ${holeNumber}`}
         onImageError={() => setFailedSrc(imageSrc)}
       >
-        <section className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 scroll-mt-2" ref={topRef} aria-label={`Hole ${holeNumber} scoring`}>
+        <section className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-2 scroll-mt-2" ref={topRef} aria-label={`Hole ${holeNumber} scoring`}>
           <div className="flex items-center gap-2">
             {onBack && (
               <button
@@ -454,17 +443,17 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
                 ‹
               </button>
             )}
-            <div className="hole-hud-glass flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full px-3 py-2 text-xs font-semibold sm:text-sm">
+            <div className="hole-hud-glass flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full px-2 py-2 text-[13px] font-semibold max-[359px]:gap-x-0.5 max-[359px]:px-1 max-[359px]:text-[11px] sm:text-sm">
               <span>Hole {holeNumber}</span>
-              <span className="text-white/40">·</span>
+              <span className="text-white/60">·</span>
               <span>Par {hole.par}</span>
               {headerYards ? (
                 <>
-                  <span className="text-white/40">·</span>
+                  <span className="text-white/60">·</span>
                   <span>{headerYards} yds</span>
                 </>
               ) : null}
-              <span className="text-white/40">·</span>
+              <span className="text-white/60">·</span>
               <span>HCP {hole.strokeIndex}</span>
             </div>
             {canManage && onEdit ? (
@@ -480,26 +469,8 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
             )}
           </div>
 
-          {yardages}
-          <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85">
-            {HERITAGE_COURSE_NAME} · {heritageNineLabel(holeNumber)}
-          </p>
-          <RoundLeaderboard board={leaderboard} tone="hud" />
-          <p className="text-center text-xs text-white/70" role="status">{saveStatus}</p>
-
-          <div className="hole-hud-glass flex items-center justify-between rounded-full px-1">
-            <button type="button" className={arrowClass} disabled={holeNumber === 1} onClick={() => goToHole(holeNumber - 1)} aria-label="Previous hole">‹</button>
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              {holes.filter((row) => (holeNumber <= 9 ? row.hole <= 9 : row.hole >= 10)).map((row) => (
-                <span
-                  key={row.hole}
-                  className={`h-1.5 rounded-full ${row.hole === holeNumber ? 'w-4 bg-lime-400' : holesDone.has(row.hole) ? 'w-1.5 bg-white/70' : 'w-1.5 bg-white/30'}`}
-                />
-              ))}
-            </div>
-            <button type="button" className={arrowClass} disabled={holeNumber === holes.length} onClick={() => goToHole(holeNumber + 1)} aria-label="Next hole">›</button>
-          </div>
-
+          <p className="sr-only" role="status">{saveStatus}</p>
+          {holeInfo}
           {holeJump}
           {scoringBody}
           {mapButton}
@@ -523,8 +494,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         <p className="mt-1 text-center text-sm" role="status">{saveStatus}</p>
       </div>
 
-      {yardages}
-      <RoundLeaderboard board={leaderboard} />
+      {holeInfo}
       {holeJump}
       {scoringBody}
       {mapButton}

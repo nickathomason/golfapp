@@ -7,10 +7,10 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Authentication**: Email and password login, with password reset. The sign-in screen does not offer new accounts.
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
-- **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap
-- **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the existing group scoring controls kept on frosted cards. Other courses keep the plain scoring layout
+- **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap and the next hole button always in reach. A tee shot, putts or a note entered before the score stay on the phone until the score is in
+- **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the scoring controls on dark cards that stay readable in sunlight. Other courses keep the plain scoring layout
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
-- **Live leaderboard**: The scoring screen shows who leads in holes won, AS when everyone is square, and a mark for each hole won or greenie. Each golfer’s card also keeps that running total and those marks under the score
+- **Live leaderboard**: One line on the scoring screen shows who leads in holes won, or that the group is all square. Each golfer’s card shows their score to par and holes won, and on a par 3 with a greenie bet, a button for who won it
 - **Round stats**: Putts, tee shots, first-putt distance, bunker shots, penalty shots, and notes for each player who tracked them
 - **My game**: The Season tab shows a player’s averages, last five rounds, trend line, and hardest and easiest holes. Tapping someone on the Players tab shows theirs, from rounds you were both in. Figures that need par use Heritage rounds only
 - **Course mapping**: A player you name as mapper stands at each tee, green and hazard to record it, or walks around it to trace it. Works with no signal while the app is open

@@ -122,7 +122,7 @@ function ClubPicker({ hole, marks, shots, round, playerId, store, hud, onDone })
   )
 }
 
-// The clubs this player hit on one hole, as one line on their own score card. Putts are counted
+// The clubs this player hit on one hole, in the bottom line of their own score card. Putts are counted
 // elsewhere, so the list stops at the green.
 export default function ClubLog({ hole, scored, store, mode, round, playerId, tone }) {
   const [open, setOpen] = useState(false)
@@ -133,12 +133,12 @@ export default function ClubLog({ hole, scored, store, mode, round, playerId, to
   if (mode === 'gps' && !shots.length && !open) return null
 
   const names = shots.map((shot) => shot.club || 'No club')
-  const action = !shots.length ? '+ Add tee club' : scored ? 'Edit' : `+ ${shotName(shots.length)}`
+  const action = !shots.length ? '+ Tee club' : scored ? 'Edit' : `+ ${shotName(shots.length)}`
   return (
     <>
       <button
         type="button"
-        className={`mt-2 flex min-h-[44px] w-full items-center gap-2 border-t pt-2 text-left text-sm ${hud ? 'border-white/15' : ''}`}
+        className="flex min-h-[44px] flex-auto items-center gap-2 text-left text-sm"
         aria-haspopup="dialog"
         aria-label={shots.length ? `My clubs: ${names.join(', ')}. ${scored ? 'Edit' : `Add ${shotName(shots.length)} club`}` : 'Add tee club'}
         onClick={() => setOpen(true)}

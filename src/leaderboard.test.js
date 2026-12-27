@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HERITAGE_HOLES } from './heritage'
-import { holesWonLeaderboard, playerInitials, playerMarks } from './leaderboard'
+import { holesWonLeaderboard, leaderText, playerInitials, playerMarks } from './leaderboard'
 import { scoreKey } from './scoring'
 
 const PLAYERS = [
@@ -83,5 +83,22 @@ describe('holesWonLeaderboard', () => {
     const rows = round({ ron: { 1: 4 } })
     delete rows[scoreKey('carl', 1)]
     expect(holesWonLeaderboard(PLAYERS, rows, HERITAGE_HOLES).allSquare).toBe(true)
+  })
+})
+
+describe('leaderText', () => {
+  const board = (changes) => leaderText(holesWonLeaderboard(PLAYERS.map((player) => ({ ...player, playingHandicap: 0 })), round(changes), HERITAGE_HOLES))
+
+  it('names one leader', () => {
+    expect(board({ carl: { 1: 2 } })).toEqual({ who: 'Carl Valentino leads', detail: '1 hole won' })
+  })
+
+  it('names everyone who shares the lead', () => {
+    expect(board({ carl: { 1: 2, 2: 1 }, bob: { 4: 1, 5: 1 } })).toEqual({ who: 'Bob Gansel and Carl Valentino lead', detail: '2 holes won' })
+  })
+
+  it('says all square when nobody is ahead', () => {
+    expect(board({})).toEqual({ who: 'All square', detail: '' })
+    expect(leaderText(null).who).toBe('All square')
   })
 })

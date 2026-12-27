@@ -26,7 +26,7 @@ function statsSummary(row) {
   return parts.join(' · ')
 }
 
-export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, clubs = null, tone = 'light' }) {
+export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, clubs = null, greenie = null, tone = 'light' }) {
   const hud = tone === 'hud'
   const yards = yardsForTee(hole, player.tee)
   const summary = statsSummary(row)
@@ -34,47 +34,37 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
   const statsId = `stats-${player.player_id}`
   const namedScore = scoreName(row.strokes, hole.par)
 
+  const greenieCount = marks.filter((mark) => mark.startsWith('G')).length
+  const played = progress.holes > 0 && `${progress.strokes} thru ${progress.holes} (${formatToPar(progress.toPar)})`
+
   const cardClass = hud
-    ? 'hole-hud-glass rounded-3xl p-3 text-white'
-    : 'rounded-2xl border bg-white p-3'
-  const mutedClass = hud ? 'text-sm text-white/70' : 'text-sm text-gray-600'
+    ? 'hole-hud-glass rounded-[20px] px-2.5 pt-2 text-white'
+    : 'rounded-2xl border bg-white px-3 pt-2'
+  const mutedClass = hud ? 'text-sm text-white/85' : 'text-sm text-gray-600'
   const strokeClass = hud ? 'ml-1 text-lime-300' : 'ml-1 text-emerald-700'
-  const statsToggleClass = hud
-    ? 'mt-1 min-h-[44px] w-full text-left text-sm text-lime-200'
-    : 'mt-1 min-h-[44px] w-full text-left text-sm text-blue-700'
-  const statsPanelClass = hud ? 'space-y-4 border-t border-white/15 pt-3' : 'space-y-4 border-t pt-3'
+  // On the player's own card their clubs come first in this line, and this moves to the right
+  const statsToggleClass = `min-h-[44px] flex-1 basis-36 text-left text-sm [&:not(:first-child)]:text-right ${hud ? 'text-lime-200' : 'text-blue-700'}`
+  const statsPanelClass = `space-y-4 border-t pb-3 pt-3 ${hud ? 'border-white/15' : ''}`
   const inputClass = hud
     ? 'border border-white/20 bg-white/10 text-white rounded-lg px-3 py-2 min-h-[44px] text-base'
     : 'border rounded-lg px-3 py-2 min-h-[44px] text-base'
-  const scoreBadgeClass = hud
-    ? `inline-flex min-h-[22px] items-center rounded-full px-2 text-xs font-semibold uppercase tracking-wide ${
-        namedScore === 'Par' ? 'bg-lime-400 text-emerald-950' : namedScore ? 'bg-white/15 text-white' : 'text-transparent'
-      }`
-    : 'h-5 text-sm text-gray-600'
-
   return (
     <li className={cardClass}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size="md" tone={tone} />
-          <div className="min-w-0">
-            <p className={`font-semibold leading-tight ${hud ? 'text-base uppercase tracking-wide' : 'text-lg'}`}>
-              {player.name}
-              {strokesHere > 0 && (
-                <span className={strokeClass} role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
-                  {'●'.repeat(strokesHere)}
-                </span>
-              )}
-            </p>
-            {details && <p className={mutedClass}>{details}</p>}
-            <p className={mutedClass}>
-              {progress.holes === 0
-                ? 'No holes scored yet'
-                : `${progress.strokes} thru ${progress.holes} (${formatToPar(progress.toPar)})`}
-            </p>
-          </div>
+      <div className="flex items-center gap-2.5">
+        <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size="md" tone={tone} className="max-[359px]:hidden" />
+        <div className="min-w-0 flex-1">
+          <p className={`break-words font-semibold leading-tight ${hud ? 'text-base uppercase tracking-wide' : 'text-lg'}`}>
+            {player.name}
+            {strokesHere > 0 && (
+              <span className={strokeClass} role="img" aria-label={strokesHere === 1 ? 'gets a stroke' : `gets ${strokesHere} strokes`}>
+                {'●'.repeat(strokesHere)}
+              </span>
+            )}
+          </p>
+          <p className={mutedClass}>{played ? `${formatToPar(progress.toPar)} · ${holesWon} won` : details || 'No holes yet'}</p>
+          {!canEdit && played && details && <p className={mutedClass}>{details}</p>}
         </div>
-        <div className="flex flex-col items-center shrink-0">
+        <div className="shrink-0">
           {canEdit ? (
             <Stepper
               label={`${player.name} score`}
@@ -84,42 +74,48 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
               onStep={(delta) => onChange({ strokes: stepStrokes(row.strokes, hole.par, delta) })}
             />
           ) : (
-            <p className={`w-12 text-center text-3xl font-bold tabular-nums ${hud ? 'text-white' : ''}`}>{row.strokes ?? '–'}</p>
+            <p className={`w-12 text-center font-bold tabular-nums ${hud ? 'text-4xl text-white' : 'text-3xl'}`}>{row.strokes ?? '–'}</p>
           )}
-          <p className={scoreBadgeClass}>{namedScore || (hud ? 'Score' : '')}</p>
-          <p
-            className={`mt-1 text-sm font-semibold tabular-nums ${hud ? 'text-white' : 'text-emerald-950'}`}
-            aria-label={`${player.name} has won ${holesWon} ${holesWon === 1 ? 'hole' : 'holes'}`}
-          >
-            {holesWon}
-          </p>
-          <p
-            className={`flex max-w-[8.5rem] flex-wrap justify-center gap-x-1 text-sm leading-tight ${hud ? 'text-lime-300' : 'text-emerald-800'}`}
-            aria-label={marks.length ? `${player.name} marks: ${marks.join(' ')}` : `${player.name} has no hole or greenie marks yet`}
-          >
-            {marks.length ? marks.map((mark, index) => <span key={`${mark}-${index}`}>{mark}</span>) : '·'}
-          </p>
+          {namedScore && <span className="sr-only">{namedScore}</span>}
         </div>
       </div>
 
-      {clubs}
-
-      {canEdit ? (
-        <button
-          type="button"
-          className={statsToggleClass}
-          aria-expanded={statsOpen}
-          aria-controls={statsId}
-          onClick={onToggleStats}
-        >
-          {statsOpen ? 'Hide putts, tee shot and note' : summary || 'Add putts, tee shot or a note'}
-        </button>
-      ) : (
-        summary && <p className={`mt-2 ${mutedClass}`}>{summary}</p>
-      )}
+      <div className={`flex flex-wrap items-center gap-x-4 ${canEdit || greenie || summary ? '' : 'pb-2'}`}>
+        {clubs}
+        {canEdit ? (
+          <button
+            type="button"
+            className={statsToggleClass}
+            aria-expanded={statsOpen}
+            aria-controls={statsId}
+            onClick={onToggleStats}
+          >
+            {statsOpen ? 'Hide putts, tee shot, note' : summary || 'Putts, tee shot, note'}
+          </button>
+        ) : (
+          summary && <p className={`flex-1 py-2 ${mutedClass}`}>{summary}</p>
+        )}
+        {greenie && (greenie.onChoose ? (
+          <button type="button" className="flex min-h-[44px] items-center" aria-pressed={greenie.won} aria-label={`${player.name} wins the greenie`} onClick={greenie.onChoose}>
+            <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+              greenie.won
+                ? hud ? 'border-lime-400 bg-lime-400 text-emerald-950' : 'border-emerald-800 bg-emerald-800 text-white'
+                : hud ? 'border-white/40' : 'border-gray-400'
+            }`}
+            >
+              Greenie
+            </span>
+          </button>
+        ) : greenie.won && <p className={`py-2 font-semibold ${mutedClass}`}>Won the greenie</p>)}
+      </div>
 
       {canEdit && statsOpen && (
         <div id={statsId} className={statsPanelClass}>
+          {(played || greenieCount > 0) && (
+            <p className={mutedClass}>
+              {[played && details, played, greenieCount > 0 && `${greenieCount} ${greenieCount === 1 ? 'greenie' : 'greenies'}`].filter(Boolean).join(' · ')}
+            </p>
+          )}
           <TeeShotPad
             playerName={player.name}
             value={row.drive_result}
@@ -150,7 +146,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           <label className="block text-sm font-medium">
             Note
             <input
-              className={`mt-1 w-full ${inputClass}`}
+              className={`mt-1 w-full scroll-mb-40 ${inputClass}`}
               autoComplete="off"
               value={row.note}
               onChange={(event) => onChange({ note: event.target.value })}
@@ -158,7 +154,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
           </label>
 
           {row.strokes == null ? (
-            <p className={mutedClass}>These are saved once the score is entered.</p>
+            <p className={mutedClass}>Kept on this phone until the score is in.</p>
           ) : (
             <button type="button" className={`min-h-[44px] text-sm ${hud ? 'text-red-300' : 'text-red-700'}`} onClick={onClear}>
               Clear this hole for {player.name}
