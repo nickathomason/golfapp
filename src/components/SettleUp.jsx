@@ -4,8 +4,8 @@ import { BET_PAYMENT, greenieCategoryByHole, payoutPreview, proposeWinners } fro
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
 import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
 import { loadHeritageHoles } from '../loadHeritageHoles'
-import { formatMoney } from '../money'
 import { scoreKey } from '../scoring'
+import Payout from './Payout'
 
 function sameMembers(a, b) {
   return a.length === b.length && a.every((id) => b.includes(id))
@@ -238,23 +238,7 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
       </ul>
 
       {!closed && (
-        <div className="rounded-2xl border bg-white p-3">
-          <h4 className="font-semibold mb-1">Payout</h4>
-          <p className="text-sm text-gray-600 mb-2">Each loser pays ${BET_PAYMENT} a bet and the winners split it.</p>
-          <ul>
-            {players.map((player) => {
-              const amount = payouts[player.player_id]
-              return (
-                <li key={player.player_id} className="flex justify-between py-1 text-base">
-                  <span>{player.name}</span>
-                  <span className={`font-semibold tabular-nums ${amount > 0 ? 'text-green-700' : amount < 0 ? 'text-red-700' : 'text-gray-700'}`}>
-                    {formatMoney(amount)}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        <Payout players={players} totals={payouts} note={`Each loser pays $${BET_PAYMENT} a bet and the winners split it.`} />
       )}
 
       {canEdit && (confirming ? (

@@ -16,7 +16,7 @@ export default function Stepper({ label, value, onStep, size = 'large', tone = '
     ? `${styles.button} flex shrink-0 items-center justify-center rounded-full bg-lime-400 text-emerald-950 active:bg-lime-300`
     : minusClass
   const valueClass = hud
-    ? `${styles.value} text-center font-bold tabular-nums text-white ${value == null ? 'text-white/50' : ''}`
+    ? `${size === 'hud' && value > 9 ? 'w-11 text-3xl' : styles.value} text-center font-bold tabular-nums text-white ${value == null ? 'text-white/50' : ''}`
     : `${styles.value} text-center font-bold tabular-nums ${value == null ? 'text-gray-300' : ''}`
 
   return (

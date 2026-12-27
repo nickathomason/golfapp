@@ -21,6 +21,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
+- **Confirming scores**: Every hole is listed for each player, with scores far from par shaded, and the manager can open any hole to fix it
+- **Who pays whom**: Settle-up turns the bets into a short list of payments, such as Bob pays Carl $20
+- **Past rounds**: Each round in the list shows your score, who won the most, and what you won or lost
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
 - **Install help**: The Rounds screen offers an Install button on Android and the Add to Home Screen steps on iPhone. Not now hides it for 30 days; the Install app link beside Sign out always brings it back
 - **Points & Payouts**: Automatic points calculation and payout distribution

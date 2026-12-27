@@ -54,6 +54,11 @@ export function playerProgress(rows, playerId, holes) {
   return { holes: holesScored, strokes, toPar: strokes - par }
 }
 
+// Worth a second look before money changes hands: four or more over par, or two or more under
+export function isUnusualScore(strokes, par) {
+  return strokes != null && par != null && (strokes >= par + 4 || strokes <= par - 2)
+}
+
 export function formatToPar(toPar) {
   if (toPar === 0) return 'E'
   return toPar > 0 ? `+${toPar}` : String(toPar)

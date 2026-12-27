@@ -1,3 +1,4 @@
+import { listNames } from './payouts'
 import { greenieCategoryByHole, holeResult, strokesGiven } from './bets'
 
 export function playerInitials(name) {
@@ -43,9 +44,8 @@ export function holesWonCount(playerId, players, rows, holes) {
 export function leaderText(board) {
   if (!board?.leaders.length) return { who: 'All square', detail: '' }
   const names = board.leaders.map((row) => row.player.name)
-  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   return {
-    who: `${who} ${names.length === 1 ? 'leads' : 'lead'}`,
+    who: `${listNames(names)} ${names.length === 1 ? 'leads' : 'lead'}`,
     detail: `${board.holesWon} ${board.holesWon === 1 ? 'hole' : 'holes'} won`
   }
 }

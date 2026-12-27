@@ -1,14 +1,49 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { sumHoleScores } from '../heritage'
+import { isHeritageCourse, sumHoleScores } from '../heritage'
+import { loadHeritageHoles } from '../loadHeritageHoles'
+import { isUnusualScore, scoreName } from '../scoring'
 
 const primaryClass = 'w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold disabled:opacity-50'
 
-export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
+// One player's nine, so a wrong hole shows up before the total is agreed
+function Nine({ name, from, scoresByHole, pars, picked, onPick }) {
+  const holes = Array.from({ length: 9 }, (_, index) => from + index)
+  return (
+    <ul className="grid grid-cols-9 gap-0.5">
+      {holes.map((hole) => {
+        const strokes = scoresByHole[hole]
+        const unusual = strokes == null || isUnusualScore(strokes, pars[hole])
+        const look = picked === hole
+          ? 'border-emerald-800 bg-emerald-800 text-white'
+          : unusual ? 'border-amber-400 bg-amber-100 text-amber-950' : 'border-transparent bg-gray-100'
+        const words = strokes == null ? 'no score' : [strokes, pars[hole] && scoreName(strokes, pars[hole])].filter(Boolean).join(', ')
+        const body = (
+          <>
+            <span className="block text-[11px] leading-tight opacity-80">{hole}</span>
+            <span className="block text-base font-semibold leading-tight tabular-nums">{strokes ?? '–'}</span>
+          </>
+        )
+        const cell = `flex min-h-[44px] w-full flex-col items-center justify-center rounded-md border ${look}`
+        return (
+          <li key={hole}>
+            {onPick
+              ? <button type="button" className={cell} aria-pressed={picked === hole} aria-label={`${name}, hole ${hole}: ${words}`} onClick={() => onPick(hole)}>{body}</button>
+              : <div className={cell} role="img" aria-label={`Hole ${hole}: ${words}`}>{body}</div>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export default function ScoreConfirm({ round, me, canManage, onPhaseChange, onFix }) {
   const [players, setPlayers] = useState(null)
   const [scores, setScores] = useState([])
   const [message, setMessage] = useState(null)
   const [working, setWorking] = useState(false)
+  const [pars, setPars] = useState({}) // known for Heritage only
+  const [picked, setPicked] = useState(null) // { playerId, hole }
 
   const load = async () => {
     const [{ data: playerRows, error: playerError }, { data: scoreRows, error: scoreError }] = await Promise.all([
@@ -31,6 +66,16 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
   useEffect(() => {
     load()
   }, [round.id])
+  useEffect(() => {
+    if (!isHeritageCourse(round.course)) return undefined
+    let cancelled = false
+    loadHeritageHoles().then((holes) => {
+      if (!cancelled) setPars(Object.fromEntries(holes.map((hole) => [hole.hole, hole.par])))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [round.course])
 
   if (!players) {
     return message
@@ -62,13 +107,22 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
     setWorking(false)
   }
 
-  const setPhase = async (phase) => {
+  const setPhase = async (phase, onDone = onPhaseChange) => {
+    // Scores can change once scoring is open again, so nobody's earlier yes still counts. This
+    // phone may not have heard about every yes, so it clears them all.
+    if (phase === 'scoring') {
+      const { error } = await supabase.from('round_players').update({ score_confirmed: false }).eq('round_id', round.id)
+      if (error) {
+        setMessage(error.message)
+        return
+      }
+    }
     const { error } = await supabase.from('rounds').update({ phase }).eq('id', round.id)
     if (error) {
       setMessage(error.message)
       return
     }
-    onPhaseChange(phase)
+    onDone(phase)
   }
 
   const confirmAllAndSettle = async () => {
@@ -86,15 +140,24 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
     setWorking(false)
   }
 
+  const fixHole = async (hole) => {
+    setWorking(true)
+    setMessage(null)
+    await setPhase('scoring', () => onFix(hole))
+    setWorking(false)
+  }
+  const anyUnusual = scores.some((row) => isUnusualScore(row.strokes, pars[row.hole]))
+
   return (
     <section className="space-y-3">
       <div>
         <h3 className="text-lg font-bold">Confirm scores</h3>
         <p className="text-sm text-gray-600">
           {canManage
-            ? 'Read the totals back to the group. One tap confirms everyone and opens settle-up.'
-            : 'Check your total. The round manager opens settle-up.'}
+            ? 'Read the scores back to the group. Tap a hole to fix it. One tap confirms everyone and opens settle-up.'
+            : 'Check your holes and your total. The round manager fixes scores and opens settle-up.'}
         </p>
+        {anyUnusual && <p className="mt-1 text-sm text-amber-900">Shaded holes are far from par. Give them a second look.</p>}
       </div>
 
       <ul className="space-y-2">
@@ -107,16 +170,38 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange }) {
           const back = sumHoleScores(scoresByHole, 10, 18)
           const filled = front.filled + back.filled
           return (
-            <li key={player.player_id} className="rounded-2xl border p-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold leading-tight">{player.profiles?.display_name || 'Player'}</p>
-                <p className="text-sm text-gray-600">
-                  Front {front.filled ? front.total : '—'} · Back {back.filled ? back.total : '—'}
-                </p>
-                {filled < 18 && <p className="text-sm text-amber-800">{filled} of 18 holes scored</p>}
-                {player.score_confirmed && <p className="text-sm text-emerald-800">Confirmed</p>}
+            <li key={player.player_id} className="space-y-2 rounded-2xl border p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold leading-tight">{player.profiles?.display_name || 'Player'}</p>
+                  <p className="text-sm text-gray-600">
+                    Front {front.filled ? front.total : '—'} · Back {back.filled ? back.total : '—'}
+                  </p>
+                  {filled < 18 && <p className="text-sm text-amber-800">{filled} of 18 holes scored</p>}
+                  {player.score_confirmed && <p className="text-sm text-emerald-800">Confirmed</p>}
+                </div>
+                <p className="shrink-0 text-3xl font-bold tabular-nums">{filled ? front.total + back.total : '—'}</p>
               </div>
-              <p className="shrink-0 text-3xl font-bold tabular-nums">{filled ? front.total + back.total : '—'}</p>
+              <div className="space-y-0.5">
+                {[1, 10].map((from) => (
+                  <Nine
+                    key={from}
+                    name={player.profiles?.display_name || 'Player'}
+                    from={from}
+                    scoresByHole={scoresByHole}
+                    pars={pars}
+                    picked={picked?.playerId === player.player_id ? picked.hole : null}
+                    onPick={canManage ? (hole) => setPicked((current) => (
+                      current?.playerId === player.player_id && current.hole === hole ? null : { playerId: player.player_id, hole }
+                    )) : null}
+                  />
+                ))}
+              </div>
+              {picked?.playerId === player.player_id && (
+                <button type="button" className="min-h-[44px] w-full rounded-lg border border-emerald-800 px-3 text-base font-medium text-emerald-900 disabled:opacity-50" disabled={working} onClick={() => fixHole(picked.hole)}>
+                  Go to hole {picked.hole} to fix it
+                </button>
+              )}
             </li>
           )
         })}
