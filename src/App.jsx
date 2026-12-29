@@ -3,7 +3,7 @@ import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
 import Season from './components/Season'
 import Players from './components/Players'
-import HeritageScorecard from './components/HeritageScorecard'
+import CourseScorecard from './components/CourseScorecard'
 import RoundSetup from './components/RoundSetup'
 import HoleScoring from './components/HoleScoring'
 import MapCourse from './components/MapCourse'
@@ -18,6 +18,7 @@ import SettleUp from './components/SettleUp'
 import TabBar from './components/TabBar'
 import InstallCard from './components/InstallCard'
 import { CATEGORY_ORDER, getCategoryLabel } from './categories'
+import { courseCard } from './courses'
 import { isHeritageCourse } from './heritage'
 import { findActiveRound, formatRoundDate } from './rounds'
 import { useCourseMap } from './useCourseMap'
@@ -544,10 +545,10 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                     onReopened={() => setPhase('settle')}
                   />
                   <RoundStats round={selected} scoresVersion={scoresVersion} me={me} shotQueue={shotQueue} />
-                  {isHeritageCourse(selected.course) && (
+                  {courseCard(selected.course) && (
                     <details className="rounded-2xl border p-3">
                       <summary className="min-h-[44px] flex items-center cursor-pointer text-base font-semibold">Scorecard</summary>
-                      <HeritageScorecard
+                      <CourseScorecard
                         key={selected.id}
                         round={selected}
                         me={me}
@@ -562,8 +563,8 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                   <p className="text-sm text-gray-600">
                     This round was started before the guided scoring flow. Record the winners here, then close it to pay out.
                   </p>
-                  {isHeritageCourse(selected.course) && (
-                    <HeritageScorecard
+                  {courseCard(selected.course) && (
+                    <CourseScorecard
                       key={selected.id}
                       round={selected}
                       me={me}

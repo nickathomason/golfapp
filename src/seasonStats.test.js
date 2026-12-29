@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BEARS_BEST_HOLES } from './bearsBest'
 import { HERITAGE_COURSE_NAME, HERITAGE_HOLES } from './heritage'
 import { roundStats } from './stats'
 import { countsTowardSeason, fetchAllRows, formatStat, seasonStats } from './seasonStats'
@@ -95,6 +96,14 @@ describe('seasonStats', () => {
     const alone = season([rounds[0]], heritage)
     for (const key of ['toPar', 'fairways', 'greens', 'par3', 'par4', 'par5']) expect(both[key]).toEqual(alone[key])
     expect(both.putts).toMatchObject({ rounds: 2, average: 2.5 })
+  })
+
+  it("uses Bear's Best pars for its rounds but leaves them out of the Heritage hole list", () => {
+    const rounds = [1, 2, 3].map((n) => round(`b${n}`, day(n), { course: "Bear's Best Atlanta" }))
+    const rows = rounds.flatMap(({ id }) => BEARS_BEST_HOLES.map(({ hole, par }) => ({ round_id: id, hole, strokes: par + 1 })))
+    const result = seasonStats(rounds, rows, HERITAGE_HOLES)
+    expect(result.stats.find((stat) => stat.key === 'toPar')).toMatchObject({ rounds: 3, average: 18 })
+    expect(result.hardest).toEqual([])
   })
 
   it('shows a trend from three rounds and compares from six', () => {

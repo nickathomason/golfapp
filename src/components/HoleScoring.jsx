@@ -4,7 +4,7 @@ import { greenieCategoryByHole, holeResult, strokesGiven, strokesOnHole } from '
 import { HERITAGE_HOLES, isHeritageCourse, yardsForTee } from '../heritage'
 import { holesWonLeaderboard } from '../leaderboard'
 import { holeImageUrl, nearbyHoleNumbers, preloadHoleImages } from '../holeImages'
-import { loadHeritageHoles } from '../loadHeritageHoles'
+import { loadCourseHoles } from '../loadCourseHoles'
 import { firstOpenHole } from '../rounds'
 import { profilePhotoUrl } from '../profilePhotos'
 import { playerProgress, scoreKey } from '../scoring'
@@ -78,7 +78,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
           .from('round_players')
           .select('player_id, team, tee_set, playing_handicap, profiles(display_name, profile_picture_url)')
           .eq('round_id', round.id),
-        isHeritageCourse(round.course) ? loadHeritageHoles() : HERITAGE_HOLES
+        loadCourseHoles(round.course)
       ])
       if (cancelled) return
       if (error) {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { isHeritageCourse, sumHoleScores } from '../heritage'
-import { loadHeritageHoles } from '../loadHeritageHoles'
+import { courseCard } from '../courses'
+import { sumHoleScores } from '../heritage'
+import { loadCourseHoles } from '../loadCourseHoles'
 import { isUnusualScore, scoreName } from '../scoring'
 
 const primaryClass = 'w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold disabled:opacity-50'
@@ -42,7 +43,7 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange, onFi
   const [scores, setScores] = useState([])
   const [message, setMessage] = useState(null)
   const [working, setWorking] = useState(false)
-  const [pars, setPars] = useState({}) // known for Heritage only
+  const [pars, setPars] = useState({}) // known only for courses with a card
   const [picked, setPicked] = useState(null) // { playerId, hole }
 
   const load = async () => {
@@ -67,9 +68,9 @@ export default function ScoreConfirm({ round, me, canManage, onPhaseChange, onFi
     load()
   }, [round.id])
   useEffect(() => {
-    if (!isHeritageCourse(round.course)) return undefined
+    if (!courseCard(round.course)) return undefined
     let cancelled = false
-    loadHeritageHoles().then((holes) => {
+    loadCourseHoles(round.course).then((holes) => {
       if (!cancelled) setPars(Object.fromEntries(holes.map((hole) => [hole.hole, hole.par])))
     })
     return () => {

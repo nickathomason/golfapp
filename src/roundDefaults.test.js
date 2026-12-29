@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignTeam, defaultSetupPlayers, lastRoundSettings, slotForPlayer, teamsReady } from './roundDefaults'
+import { assignTeam, defaultSetupPlayers, lastRoundSettings, slotForPlayer, slotsForCourse, teamsReady } from './roundDefaults'
 
 const PROFILES = [
   { id: 'ron', display_name: 'Ron Ferriero', handicap_index: 11.3 },
@@ -59,6 +59,49 @@ describe('slotForPlayer', () => {
   it('falls back to the White tee and the profile handicap', () => {
     const slot = slotForPlayer(PROFILES[4], {})
     expect(slot).toMatchObject({ tee: 'White', playingHandicap: '', ghinIndex: '18' })
+  })
+})
+
+describe('changing course', () => {
+  const BEARS = "Bear's Best Atlanta"
+  const row = (id, tee, hcp, index, course, day) => ({
+    player_id: id, tee_set: tee, playing_handicap: hcp, ghin_index: index, rounds: { course, played_on: day }
+  })
+  const summary = (slots) => slots.map((slot) => [slot.tee, slot.playingHandicap])
+
+  it("moves the foursome to Bear's Best tees and back, keeping teams", () => {
+    const start = assignTeam(defaultSetupPlayers(PROFILES), 'Ron Ferriero', '1')
+    const there = slotsForCourse(start, PROFILES, [], BEARS)
+    // Red has no men's rating, so Bob and Carl have to be typed in
+    expect(summary(there)).toEqual([['Blue', '12'], ['White', '14'], ['Red', ''], ['Red', '']])
+    expect(there[0].team).toBe('1')
+    expect(slotsForCourse(there, PROFILES, [], 'Heritage Golf Links')).toEqual(start)
+  })
+
+  it('goes back to what each player used at that course', () => {
+    const history = [
+      row('ron', 'Member', 10, 11.3, 'Heritage Golf Links', '2026-12-01'),
+      row('ron', 'Blue', 12, 11.3, BEARS, '2026-12-20'),
+      row('bob', 'Red', 14, 20.9, BEARS, '2026-12-20')
+    ]
+    expect(lastRoundSettings(history).ron).toEqual({ tee: 'Member', playingHandicap: 10, ghinIndex: 11.3 })
+    expect(lastRoundSettings(history).bob).toEqual({ tee: 'Red', playingHandicap: 12, ghinIndex: 20.9 })
+    expect(lastRoundSettings(history, BEARS).bob.playingHandicap).toBe(14)
+  })
+
+  it('works from an index typed on this screen, and from the latest one played', () => {
+    const typed = defaultSetupPlayers(PROFILES).map((slot) => ({ ...slot, ghinIndex: '10' }))
+    expect(summary(slotsForCourse(typed, PROFILES, [], BEARS))[1]).toEqual(['White', '7'])
+    const history = [
+      row('nick', 'White', 15, 16.1, 'Heritage Golf Links', '2026-12-01'),
+      row('nick', 'White', 7, 10, BEARS, '2026-12-20')
+    ]
+    expect(lastRoundSettings(history).nick).toEqual({ tee: 'White', playingHandicap: 8, ghinIndex: 10 })
+  })
+
+  it('changes nothing for a course with no card', () => {
+    const start = defaultSetupPlayers(PROFILES)
+    expect(slotsForCourse(start, PROFILES, [], 'Pine Hills')).toBe(start)
   })
 })
 

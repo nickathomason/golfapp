@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { BET_PAYMENT, greenieCategoryByHole, payoutPreview, proposeWinners } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
-import { HERITAGE_HOLES, isHeritageCourse } from '../heritage'
-import { loadHeritageHoles } from '../loadHeritageHoles'
+import { loadCourseHoles } from '../loadCourseHoles'
 import { scoreKey } from '../scoring'
 import Payout from './Payout'
 
@@ -51,7 +50,7 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
         supabase.from('scores').select('player_id, hole, strokes').eq('round_id', round.id),
         supabase.from('round_categories').select('category, active').eq('round_id', round.id),
         supabase.from('round_results').select('category, player_id').eq('round_id', round.id),
-        isHeritageCourse(round.course) ? loadHeritageHoles() : HERITAGE_HOLES
+        loadCourseHoles(round.course)
       ])
       if (cancelled) return
       const error = players.error || scores.error || categories.error || results.error

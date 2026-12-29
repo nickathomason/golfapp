@@ -7,19 +7,20 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Authentication**: Email and password login, with password reset. The sign-in screen does not offer new accounts.
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
-- **Handicap calculator**: At Heritage, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings for all five tees)
+- **Two built-in courses**: Heritage Golf Links and Bear's Best Atlanta, each with its own tees, pars, stroke indexes and yardages. Changing the course in round setup changes everyone's tee and Round HCP to suit
+- **Handicap calculator**: At a built-in course, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings; the Red tees at Bear's Best have none, so Round HCP is typed there)
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap and the next hole button always in reach. A tee shot, putts or a note entered before the score stay on the phone until the score is in
 - **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the scoring controls on dark cards that stay readable in sunlight. Other courses keep the plain scoring layout
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
 - **Live leaderboard**: One line on the scoring screen shows who leads in holes won, or that the group is all square. Each golfer’s card shows their score to par and holes won, and on a par 3 with a greenie bet, a button for who won it
 - **Round stats**: Putts, tee shots, first-putt distance, bunker shots, penalty shots, and notes for each player who tracked them
-- **My game**: The Season tab shows a player’s averages, last five rounds, trend line, and hardest and easiest holes. Tapping someone on the Players tab shows theirs, from rounds you were both in. Figures that need par use Heritage rounds only
+- **My game**: The Season tab shows a player’s averages, last five rounds, trend line, and hardest and easiest holes. Tapping someone on the Players tab shows theirs, from rounds you were both in. Figures that need par use rounds at the built-in courses, and hardest and easiest holes use Heritage
 - **Course mapping**: A player you name as mapper stands at each tee, green and hazard to record it, or walks around it to trace it. Works with no signal while the app is open
 - **Live yardages**: Front, middle and back of the green from where you stand, and how far to reach and clear each hazard, on mapped holes
 - **Weather and plays-like**: Temperature and wind for the hole. The round's manager can also allow a plays-like estimate, which the Rules of Golf do not permit, so it starts off
 - **Hole notes and pins**: A lasting note for each hole, typed or pasted in for the whole course, and today's pin shared with everyone in the round
 - **Shot tracking**: Log the club for each shot on your own score card, or also mark each ball with GPS and see your usual total distance for each club. After the round, see which clubs you hit off the tee and how often they hit. Off until you turn it on, and only you can see them
-- **Heritage scorecard**: Hole-by-hole gross scores for Heritage Golf Links, with par, stroke index, and tee yardage
+- **Scorecard**: Hole-by-hole gross scores for a built-in course, with par, stroke index, and tee yardage
 - **Player Management**: Add or remove players and change teams, tees and handicaps from a round's Edit screen
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
 - **Confirming scores**: Every hole is listed for each player, with scores far from par shaded, and the manager can open any hole to fix it

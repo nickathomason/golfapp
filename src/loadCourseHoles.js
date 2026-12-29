@@ -1,8 +1,10 @@
+import { courseCard } from './courses'
 import { supabase } from './supabaseClient'
 import {
   HERITAGE_COURSE_NAME,
   HERITAGE_HOLES,
-  cardFromLiveCourseRows
+  cardFromLiveCourseRows,
+  isHeritageCourse
 } from './heritage'
 
 // The card saved in Supabase, or the built-in one when all 18 holes can't be read from there
@@ -32,4 +34,11 @@ export async function loadHeritageHoles() {
   }
 
   return HERITAGE_HOLES
+}
+
+// The holes of the round's course. A course the app has no card for borrows Heritage's, so its
+// pars and stroke indexes are only a stand-in.
+export async function loadCourseHoles(course) {
+  if (isHeritageCourse(course)) return loadHeritageHoles()
+  return courseCard(course)?.holes || HERITAGE_HOLES
 }

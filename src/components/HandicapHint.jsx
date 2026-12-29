@@ -1,13 +1,13 @@
 import { courseHandicap, parseIndex } from '../handicap'
-import { isHeritageCourse } from '../heritage'
+import { courseCard } from '../courses'
 
 // Says what a GHIN index is worth from a tee, and offers it when the round uses another number
 export default function HandicapHint({ index, tee, course, value, onlyIfDifferent = false, onUse }) {
   const parsed = parseIndex(index)
   if (Number.isNaN(parsed)) return <p className="text-sm text-red-700" role="alert">A GHIN index is a number up to 54, such as 20.9.</p>
-  if (parsed === null || !tee || !isHeritageCourse(course)) return null
+  if (parsed === null || !tee || !courseCard(course)) return null
   const strokes = courseHandicap(index, tee, course)
-  if (strokes === null) return <p className="text-sm text-gray-600">There is no rating for the {tee} tees, so check Round HCP yourself.</p>
+  if (strokes === null) return <p className="text-sm text-gray-600">There is no men’s rating for the {tee} tees here, so type Round HCP yourself.</p>
   const same = String(value ?? '').trim() !== '' && Number(value) === strokes
   if (same && onlyIfDifferent) return null
   return (

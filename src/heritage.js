@@ -1,7 +1,15 @@
 export const HERITAGE_COURSE_NAME = 'Heritage Golf Links'
 
-export const DEFAULT_TEE_OPTIONS = ['Gold', 'Blue', 'Member', 'White', 'Red']
 export const HERITAGE_TEE_OPTIONS = ['Black', 'Blue', 'Member', 'White', 'Red']
+
+// Men's ratings from the Heritage scorecard
+export const HERITAGE_RATINGS = {
+  Black: { rating: 73.1, slope: 138 },
+  Blue: { rating: 71.2, slope: 135 },
+  Member: { rating: 70.1, slope: 133 },
+  White: { rating: 68.6, slope: 131 },
+  Red: { rating: 62.1, slope: 118 }
+}
 
 export const HERITAGE_HOLES = [
   { hole: 1, par: 5, strokeIndex: 9, yards: { Black: 528, Blue: 492, Member: 492, White: 455, Red: 427 } },
@@ -28,13 +36,8 @@ export function isHeritageCourse(name) {
   return String(name || '').trim().toLowerCase() === HERITAGE_COURSE_NAME.toLowerCase()
 }
 
-export function teeOptionsForCourse(courseName) {
-  return isHeritageCourse(courseName) ? HERITAGE_TEE_OPTIONS : DEFAULT_TEE_OPTIONS
-}
-
 export function yardsForTee(hole, teeSet) {
-  if (!hole || !HERITAGE_TEE_OPTIONS.includes(teeSet)) return null
-  return hole.yards[teeSet] ?? null
+  return hole?.yards[teeSet] ?? null
 }
 
 export function sumHoleScores(scoresByHole, fromHole, toHole) {
