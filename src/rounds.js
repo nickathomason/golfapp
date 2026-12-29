@@ -9,6 +9,12 @@ const PHASE_LABELS = {
   closed: 'Closed'
 }
 
+// Finished rounds stay for good. That includes one that was paid out and then reopened.
+// The database has the same rule, in 30_delete_round.sql.
+export function canDeleteRound(round, paidOut) {
+  return ACTIVE_PHASES.includes(round.phase) && !paidOut
+}
+
 export function phaseLabel(phase) {
   return PHASE_LABELS[phase] || ''
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { supabase, openedFromResetLink, authLinkError } from './supabaseClient'
 import RoundAdmin from './components/RoundAdmin'
+import DeleteRound from './components/DeleteRound'
 import Season from './components/Season'
 import Players from './components/Players'
 import CourseScorecard from './components/CourseScorecard'
@@ -494,6 +495,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
               </div>
 
               {showAdmin && canManage ? (
+                <>
                 <RoundAdmin
                   key={selected.id}
                   round={selected}
@@ -502,6 +504,17 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                     setRounds(prev => prev.map(r => r.id === selected.id ? { ...r, ...updates } : r))
                   }}
                 />
+                <DeleteRound
+                  key={`delete-${selected.id}`}
+                  round={selected}
+                  onDeleted={() => {
+                    setRounds(prev => prev.filter(r => r.id !== selected.id))
+                    setShowAdmin(false)
+                    setSelected(null)
+                    window.scrollTo(0, 0)
+                  }}
+                />
+                </>
               ) : selected.phase === 'scoring' ? (
                 <HoleScoring
                   key={selected.id}

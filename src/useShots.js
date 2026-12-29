@@ -6,6 +6,8 @@ async function writeShot(id, row) {
   const { error } = row === null
     ? await supabase.from('shots').delete().eq('id', id)
     : await supabase.from('shots').upsert(row, { onConflict: 'id' })
+  // The round was deleted, or this player was taken out of it, so the shot has nowhere to go
+  if (error?.code === '23503') return null
   return error?.message || null
 }
 

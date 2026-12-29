@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findActiveRound, firstOpenHole, formatRoundDate, phaseLabel } from './rounds'
+import { canDeleteRound, findActiveRound, firstOpenHole, formatRoundDate, phaseLabel } from './rounds'
 import { scoreKey } from './scoring'
 
 describe('findActiveRound', () => {
@@ -23,6 +23,21 @@ describe('findActiveRound', () => {
       { id: 'morning', played_on: '2026-12-25', phase: 'scoring', created_at: '2026-12-25T08:00:00Z' },
       { id: 'afternoon', played_on: '2026-12-25', phase: 'scoring', created_at: '2026-12-25T13:00:00Z' }
     ]).id).toBe('afternoon')
+  })
+})
+
+describe('canDeleteRound', () => {
+  it('allows a round that is still being scored, confirmed or settled', () => {
+    for (const phase of ['scoring', 'confirm', 'settle']) expect(canDeleteRound({ phase }, false)).toBe(true)
+  })
+
+  it('refuses a closed round and one from before the round flow', () => {
+    expect(canDeleteRound({ phase: 'closed' }, false)).toBe(false)
+    expect(canDeleteRound({ phase: null }, false)).toBe(false)
+  })
+
+  it('refuses a round that was paid out and reopened', () => {
+    expect(canDeleteRound({ phase: 'settle' }, true)).toBe(false)
   })
 })
 
