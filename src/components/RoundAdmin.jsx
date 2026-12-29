@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient'
 import { BET_PAYMENT } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
 import { courseHandicap } from '../handicap'
-import { isHeritageCourse, teeOptionsForCourse } from '../heritage'
+import { COURSE_NAMES, courseCard, teeOptionsForCourse } from '../courses'
 import AdviceSwitch from './AdviceSwitch'
 import HandicapHint from './HandicapHint'
 
@@ -307,12 +307,16 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
             Course
             <input
               type="text"
+              list="known-courses"
               className={inputClass}
               value={details.course}
               onChange={(e) => setDetails({ ...details, course: e.target.value })}
             />
+            <datalist id="known-courses">
+              {COURSE_NAMES.map((name) => <option key={name} value={name} />)}
+            </datalist>
           </label>
-          {!isHeritageCourse(details.course) && (
+          {!courseCard(details.course) && (
             <label className="block text-sm font-medium">
               Tee set
               <input

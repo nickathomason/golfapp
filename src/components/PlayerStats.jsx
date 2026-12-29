@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HERITAGE_COURSE_NAME } from '../heritage'
-import { loadHeritageHoles } from '../loadHeritageHoles'
+import { COURSE_NAMES } from '../courses'
+import { listNames } from '../payouts'
+import { loadHeritageHoles } from '../loadCourseHoles'
 import { MIN_ROUNDS_FOR_TREND, fetchAllRows, formatStat, seasonStats } from '../seasonStats'
 import { supabase } from '../supabaseClient'
 import TrendChart from './TrendChart'
@@ -158,8 +159,8 @@ export default function PlayerStats({ playerId, name, isMe }) {
         </table>
         <div className="space-y-2 text-sm text-gray-600">
           <p>
-            Score to par, fairways, greens and the par 3, 4 and 5 figures use {HERITAGE_COURSE_NAME} rounds only. It is the
-            only course whose pars the app knows. Score to par also needs all 18 holes.
+            Score to par, fairways, greens and the par 3, 4 and 5 figures use only rounds at {listNames(COURSE_NAMES)},
+            the courses whose pars the app knows. Score to par also needs all 18 holes.
           </p>
           <p>
             Bunker shots and penalty entries are per round, over rounds that had any. A round with none looks the same as one

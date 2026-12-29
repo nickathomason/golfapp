@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
+import { courseCard } from '../courses'
+import { listNames } from '../payouts'
 import { supabase } from '../supabaseClient'
 import {
-  HERITAGE_COURSE_NAME,
-  HERITAGE_HOLES,
-  HERITAGE_TEE_OPTIONS,
   parseStrokeInput,
   sumHoleScores,
   yardsForTee
 } from '../heritage'
-import { loadHeritageHoles } from '../loadHeritageHoles'
+import { loadCourseHoles } from '../loadCourseHoles'
 
 function scoreKey(playerId, hole) {
   return `${playerId}:${hole}`
@@ -21,7 +20,7 @@ function formatNine(summary) {
 }
 
 function NineTable({ title, holes, teeSet, players, drafts, canEditPlayer, onDraftChange, onCommit }) {
-  const showYards = HERITAGE_TEE_OPTIONS.includes(teeSet)
+  const showYards = yardsForTee(holes[0], teeSet) !== null
   const nineStart = holes[0]?.hole
   const outLabel = nineStart === 1 ? 'Out' : 'In'
 
@@ -117,9 +116,10 @@ function NineTable({ title, holes, teeSet, players, drafts, canEditPlayer, onDra
   )
 }
 
-export default function HeritageScorecard({ round, me, canManage, onScoresChanged }) {
+// Shown only for a course the app has a card for
+export default function CourseScorecard({ round, me, canManage, onScoresChanged }) {
   const [players, setPlayers] = useState([])
-  const [holes, setHoles] = useState(HERITAGE_HOLES)
+  const [holes, setHoles] = useState([])
   const [saved, setSaved] = useState({})
   const [drafts, setDrafts] = useState({})
   const [loading, setLoading] = useState(true)
@@ -141,7 +141,7 @@ export default function HeritageScorecard({ round, me, canManage, onScoresChange
           .from('scores')
           .select('player_id, hole, strokes')
           .eq('round_id', round.id),
-        loadHeritageHoles()
+        loadCourseHoles(round.course)
       ])
 
       if (cancelled) return
@@ -179,7 +179,7 @@ export default function HeritageScorecard({ round, me, canManage, onScoresChange
     return () => {
       cancelled = true
     }
-  }, [round.id])
+  }, [round.id, round.course])
 
   const canEditPlayer = (playerId) => Boolean(me && (playerId === me.id || canManage))
 
@@ -261,23 +261,24 @@ export default function HeritageScorecard({ round, me, canManage, onScoresChange
   }
 
   if (loading) {
-    return <p className="text-sm text-gray-600">Loading Heritage scorecard…</p>
+    return <p className="text-sm text-gray-600">Loading scorecard…</p>
   }
 
   const frontHoles = holes.filter((hole) => hole.hole <= 9)
   const backHoles = holes.filter((hole) => hole.hole >= 10)
-  const teeReady = HERITAGE_TEE_OPTIONS.includes(round.tee_set)
+  const { name: courseName, tees } = courseCard(round.course)
+  const teeReady = tees.includes(round.tee_set)
 
   return (
-    <section className="space-y-4" aria-labelledby="heritage-scorecard-heading">
+    <section className="space-y-4" aria-labelledby="scorecard-heading">
       <div>
-        <h3 id="heritage-scorecard-heading" className="text-lg font-semibold">Heritage scorecard</h3>
+        <h3 id="scorecard-heading" className="text-lg font-semibold">Scorecard</h3>
         <p className="text-sm text-gray-600">
-          {HERITAGE_COURSE_NAME} · {round.tee_set || 'Tee not set'} tees. Scores save when you leave a hole.
+          {courseName} · {round.tee_set || 'Tee not set'} tees. Scores save when you leave a hole.
         </p>
         {!teeReady && (
           <p className="mt-1 text-sm text-gray-700">
-            Set the tee to Black, Blue, Member, White, or Red to show yardage.
+            Yardage shows when the whole group plays one tee: {listNames(tees)}.
           </p>
         )}
       </div>

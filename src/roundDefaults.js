@@ -1,3 +1,5 @@
+import { courseCard, matchingTee, sameCourse } from './courses'
+import { courseHandicap } from './handicap'
 import { HERITAGE_COURSE_NAME } from './heritage'
 
 export const DRIVE_RESULTS = ['Hit', 'Left', 'Right', 'Short', 'Long', 'Miss-hit', 'Far left', 'Far right']
@@ -33,20 +35,36 @@ function asText(value) {
   return value == null ? '' : String(value)
 }
 
-// What each player used the last time they played: { playerId: { tee, playingHandicap, ghinIndex } }.
-// history is round_players rows, each with the round's played_on and created_at under rounds.
-export function lastRoundSettings(history) {
+// Tee and handicaps from a round elsewhere, carried over to a course the app has a card for
+function carryOver(settings, fromCourse, toCourse) {
+  if (!fromCourse || !courseCard(toCourse) || sameCourse(fromCourse, toCourse)) return settings
+  const tee = matchingTee(settings.tee, fromCourse, toCourse)
+  return { ...settings, tee, playingHandicap: courseHandicap(settings.ghinIndex, tee, toCourse) }
+}
+
+// What to start each player from at a course: { playerId: { tee, playingHandicap, ghinIndex } }.
+// That is what they used there last time, brought up to their latest index, or else their last
+// round anywhere. history is round_players rows, each with its round's course, played_on and
+// created_at under rounds.
+export function lastRoundSettings(history, course = HERITAGE_COURSE_NAME) {
+  const when = (row) => `${row.rounds?.played_on || ''} ${row.rounds?.created_at || ''}`
+  const newestFirst = (history || [])
+    .filter((row) => row.tee_set)
+    .sort((a, b) => when(b).localeCompare(when(a)))
   const latest = {}
-  for (const row of history || []) {
-    if (!row.tee_set) continue
-    const when = `${row.rounds?.played_on || ''} ${row.rounds?.created_at || ''}`
-    if (latest[row.player_id] && latest[row.player_id].when >= when) continue
-    latest[row.player_id] = {
-      when,
-      settings: { tee: row.tee_set, playingHandicap: row.playing_handicap, ghinIndex: row.ghin_index }
-    }
+  const here = {}
+  for (const row of newestFirst) {
+    latest[row.player_id] ??= row
+    if (sameCourse(row.rounds?.course, course)) here[row.player_id] ??= row
   }
-  return Object.fromEntries(Object.entries(latest).map(([playerId, entry]) => [playerId, entry.settings]))
+  return Object.fromEntries(Object.entries(latest).map(([playerId, last]) => {
+    const used = here[playerId] || last
+    const settings = { tee: used.tee_set, playingHandicap: used.playing_handicap, ghinIndex: last.ghin_index ?? used.ghin_index }
+    if (!here[playerId]) return [playerId, carryOver(settings, last.rounds?.course, course)]
+    const indexMoved = asText(settings.ghinIndex) !== asText(used.ghin_index)
+    const strokes = indexMoved ? courseHandicap(settings.ghinIndex, settings.tee, course) : null
+    return [playerId, strokes === null ? settings : { ...settings, playingHandicap: strokes }]
+  }))
 }
 
 export function slotForPlayer(player, lastSettings = {}) {
@@ -63,8 +81,9 @@ export function slotForPlayer(player, lastSettings = {}) {
   }
 }
 
-export function defaultSetupPlayers(players, lastSettings = {}) {
-  return DEFAULT_FOURSOME.map((slot) => {
+export function defaultSetupPlayers(players, lastSettings = {}, course = HERITAGE_COURSE_NAME) {
+  return DEFAULT_FOURSOME.map((regular) => {
+    const slot = { ...regular, ...carryOver(regular, HERITAGE_COURSE_NAME, course) }
     const match = findPlayerByName(players, slot.name)
     const last = match ? lastSettings[match.id] : null
     return {
@@ -72,11 +91,28 @@ export function defaultSetupPlayers(players, lastSettings = {}) {
       playerId: match?.id || '',
       name: slot.name,
       tee: last?.tee || slot.tee,
-      playingHandicap: asText(last?.playingHandicap ?? slot.playingHandicap),
+      playingHandicap: asText(last ? last.playingHandicap : slot.playingHandicap),
       ghinIndex: asText(last?.ghinIndex ?? slot.ghinIndex),
       team: '',
       missing: !match
     }
+  })
+}
+
+// Everyone's tee and handicaps for a different course. Teams stay, and so does an index typed in
+// on this screen. A course with no card has nothing to work from, so nothing changes.
+export function slotsForCourse(slots, players, history, course) {
+  if (!courseCard(course)) return slots
+  const lastSettings = lastRoundSettings(history, course)
+  const regulars = defaultSetupPlayers(players, lastSettings, course)
+  return slots.map((slot) => {
+    const player = (players || []).find((row) => row.id === slot.playerId)
+    if (!player) return slot
+    const start = regulars.find((row) => row.playerId === player.id) || slotForPlayer(player, lastSettings)
+    const strokes = start.ghinIndex === slot.ghinIndex && start.playingHandicap !== ''
+      ? start.playingHandicap
+      : courseHandicap(slot.ghinIndex, start.tee, course)
+    return { ...slot, tee: start.tee, playingHandicap: asText(strokes) }
   })
 }
 

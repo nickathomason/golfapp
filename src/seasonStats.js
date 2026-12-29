@@ -1,3 +1,4 @@
+import { courseCard } from './courses'
 import { isHeritageCourse } from './heritage'
 
 export const MIN_ROUNDS_FOR_TREND = 3
@@ -156,7 +157,7 @@ function holeAverages(played, holes) {
   const averages = []
   for (const { hole, par } of holes) {
     const scores = played
-      .filter((entry) => entry.parsKnown)
+      .filter((entry) => isHeritageCourse(entry.round.course))
       .flatMap((entry) => entry.rows)
       .filter((row) => row.hole === hole && entered(row.strokes))
       .map((row) => Number(row.strokes) - par)
@@ -166,9 +167,9 @@ function holeAverages(played, holes) {
 }
 
 // One player's figures. rounds are the rounds they were in, rows their score rows, and
-// holes the Heritage card, the only course whose pars the app knows.
+// holes the Heritage card, the only course the hardest and easiest holes are worked out for.
 export function seasonStats(rounds, rows, holes) {
-  const parByHole = Object.fromEntries(holes.map((hole) => [hole.hole, hole.par]))
+  const parsOf = (card) => Object.fromEntries((card || []).map((hole) => [hole.hole, hole.par]))
   const rowsByRound = new Map()
   for (const row of rows) {
     if (!rowsByRound.has(row.round_id)) rowsByRound.set(row.round_id, [])
@@ -181,11 +182,12 @@ export function seasonStats(rounds, rows, holes) {
     .filter((round) => countsTowardSeason(round) && rowsByRound.has(round.id))
     .sort(newestFirst)
     .map((round) => {
-      const parsKnown = isHeritageCourse(round.course)
+      const card = courseCard(round.course)
+      const pars = parsOf(isHeritageCourse(round.course) ? holes : card?.holes)
       return {
         round,
-        parsKnown,
-        rows: rowsByRound.get(round.id).map((row) => ({ ...row, par: parsKnown ? parByHole[row.hole] : null }))
+        parsKnown: Boolean(card),
+        rows: rowsByRound.get(round.id).map((row) => ({ ...row, par: pars[row.hole] ?? null }))
       }
     })
 

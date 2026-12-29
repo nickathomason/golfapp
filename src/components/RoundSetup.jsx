@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { HERITAGE_COURSE_NAME, isHeritageCourse, teeOptionsForCourse } from '../heritage'
+import { courseCard, courseChoices, teeOptionsForCourse } from '../courses'
+import { HERITAGE_COURSE_NAME, isHeritageCourse } from '../heritage'
 import {
   DEFAULT_FOURSOME,
   assignTeam,
   defaultSetupPlayers,
   lastRoundSettings,
   slotForPlayer,
+  slotsForCourse,
   teamsReady
 } from '../roundDefaults'
 import { courseHandicap, parseIndex } from '../handicap'
 import { formatRoundDate } from '../rounds'
+import { fetchAllRows } from '../seasonStats'
 import AdviceSwitch from './AdviceSwitch'
 import HandicapHint from './HandicapHint'
 
@@ -28,7 +31,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const [course, setCourse] = useState(HERITAGE_COURSE_NAME)
   const [courses, setCourses] = useState([])
   const [players, setPlayers] = useState([])
-  const [lastSettings, setLastSettings] = useState({})
+  const [history, setHistory] = useState([])
   const [slots, setSlots] = useState(null)
   const [editing, setEditing] = useState([])
   const [changingDetails, setChangingDetails] = useState(false)
@@ -40,10 +43,16 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const [{ data: courseRows }, { data: playerRows, error }, { data: history, error: historyError }] = await Promise.all([
+      const [{ data: courseRows }, { data: playerRows, error }, historyResult] = await Promise.all([
         supabase.from('courses').select('id, name').order('name'),
         supabase.rpc('list_players'),
-        supabase.rpc('latest_player_settings')
+        fetchAllRows((from, to) => supabase
+          .from('round_players')
+          .select('player_id, tee_set, playing_handicap, ghin_index, rounds(course, played_on, created_at)')
+          .not('tee_set', 'is', null)
+          .order('round_id')
+          .order('player_id')
+          .range(from, to)).catch(() => ({ data: null }))
       ])
       if (cancelled) return
       if (error) {
@@ -52,27 +61,11 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       }
       const nextCourses = courseRows || []
       setCourses(nextCourses)
-      if (!nextCourses.some((row) => isHeritageCourse(row.name))) {
-        setCourse(nextCourses[0]?.name || HERITAGE_COURSE_NAME)
-      }
       // A failed history lookup only costs the remembered tees, so setup carries on without it.
-      let remembered = {}
-      if (!historyError && history) {
-        remembered = Object.fromEntries(history.filter((row) => row.tee_set).map((row) => [row.player_id, {
-          tee: row.tee_set,
-          playingHandicap: row.playing_handicap,
-          ghinIndex: row.ghin_index
-        }]))
-      } else {
-        const { data: fallback } = await supabase
-          .from('round_players')
-          .select('player_id, tee_set, playing_handicap, ghin_index, rounds(played_on, created_at)')
-          .not('tee_set', 'is', null)
-        remembered = lastRoundSettings(fallback)
-      }
-      setLastSettings(remembered)
+      const rows = historyResult.data || []
+      setHistory(rows)
       setPlayers(playerRows || [])
-      const initial = defaultSetupPlayers(playerRows || [], remembered)
+      const initial = defaultSetupPlayers(playerRows || [], lastRoundSettings(rows))
       setSlots(initial)
       setEditing(initial.filter((slot) => slot.missing).map((slot) => slot.key))
     }
@@ -92,6 +85,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   }
 
   const teeOptions = teeOptionsForCourse(course)
+  const lastSettings = lastRoundSettings(history, course)
   const playing = slots.filter((slot) => slot.playerId)
   const ready = teamsReady(slots)
   const takenIds = playing.map((slot) => slot.playerId)
@@ -104,10 +98,22 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   }
 
   // A new index or tee changes the strokes, so Round HCP follows. It can still be typed over.
+  // Moving to a tee with no rating clears it, because the old tee's number would be wrong.
   const updateHandicap = (slot, updates) => {
     const next = { ...slot, ...updates }
     const strokes = courseHandicap(next.ghinIndex, next.tee, course)
-    updateSlot(slot.key, { ...updates, ...(strokes === null ? {} : { playingHandicap: String(strokes) }) })
+    const cleared = strokes === null && updates.tee && courseCard(course) && !courseCard(course).ratings[updates.tee]
+    updateSlot(slot.key, {
+      ...updates,
+      ...(strokes === null ? {} : { playingHandicap: String(strokes) }),
+      ...(cleared ? { playingHandicap: '' } : {})
+    })
+  }
+
+  const changeCourse = (nextCourse) => {
+    setMessage(null)
+    setCourse(nextCourse)
+    setSlots((current) => slotsForCourse(current, players, history, nextCourse))
   }
 
   const withHandicap = (slot) => {
@@ -150,6 +156,9 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     if (playing.some((slot) => !slot.tee)) return setMessage('Choose a tee for every player.')
     const wrong = playing.find((slot) => Number.isNaN(parseIndex(slot.ghinIndex)))
     if (wrong) return setMessage(`Check the GHIN index for ${nameOf(wrong)}. It should be a number up to 54, such as 20.9.`)
+    // A blank counts as zero, which would hand that player's strokes to everyone else
+    const unrated = playing.find((slot) => slot.playingHandicap === '' && courseCard(course) && !courseCard(course).ratings[slot.tee])
+    if (unrated) return setMessage(`Type a Round HCP for ${nameOf(unrated)}. The scorecard has no men’s rating for the ${unrated.tee} tees.`)
     if (playing.some((slot) => Number.isNaN(Number(slot.playingHandicap)))) return setMessage('Handicaps must be numbers.')
 
     setSaving(true)
@@ -237,9 +246,8 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
           </label>
           <label className="block text-sm font-medium">
             Course
-            <select className={inputClass} value={course} onChange={(e) => setCourse(e.target.value)}>
-              {!courses.some((row) => row.name === course) && <option value={course}>{course}</option>}
-              {courses.map((row) => <option key={row.id} value={row.name}>{row.name}</option>)}
+            <select className={inputClass} value={course} onChange={(e) => changeCourse(e.target.value)}>
+              {courseChoices(courses.map((row) => row.name)).map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
         </div>
