@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { canDeleteRound } from '../rounds'
 
@@ -18,6 +18,7 @@ export default function DeleteRound({ round, onDeleted }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
+  const sectionRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -36,6 +37,11 @@ export default function DeleteRound({ round, onDeleted }) {
     }
   }, [round.id, round.phase])
 
+  // The question opens at the bottom of the screen, where the tab bar would cover its buttons
+  useEffect(() => {
+    if (confirming) sectionRef.current?.scrollIntoView({ block: 'center' })
+  }, [confirming])
+
   const deleteRound = async () => {
     setBusy(true)
     setMessage(null)
@@ -53,7 +59,7 @@ export default function DeleteRound({ round, onDeleted }) {
   if (!allowed) return null
 
   return (
-    <section className="rounded-2xl border p-3 space-y-3">
+    <section ref={sectionRef} className="rounded-2xl border p-3 space-y-3">
       {message && <p className="text-sm text-red-700" role="alert">{message}</p>}
       {confirming ? (
         <>
