@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignTeam, defaultSetupPlayers, lastRoundSettings, slotForPlayer, slotsForCourse, teamsReady } from './roundDefaults'
+import { assignTeam, defaultSetupPlayers, lastRoundSettings, slotForPlayer, slotsForCourse, teamBetOptional, teamsReady } from './roundDefaults'
 
 const PROFILES = [
   { id: 'ron', display_name: 'Ron Ferriero', handicap_index: 11.3 },
@@ -151,5 +151,11 @@ describe('teamsReady', () => {
       team: index === 0 ? '1' : index === 1 ? '2' : ''
     }))
     expect(teamsReady(slots)).toBe(true)
+  })
+})
+
+describe('teamBetOptional', () => {
+  it('lets only groups of fewer than four go without teams', () => {
+    expect([2, 3, 4, 5].map(teamBetOptional)).toEqual([true, true, false, false])
   })
 })

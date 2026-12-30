@@ -9,6 +9,7 @@ import {
   lastRoundSettings,
   slotForPlayer,
   slotsForCourse,
+  teamBetOptional,
   teamsReady
 } from '../roundDefaults'
 import { courseHandicap, parseIndex } from '../handicap'
@@ -16,6 +17,7 @@ import { formatRoundDate } from '../rounds'
 import { fetchAllRows } from '../seasonStats'
 import AdviceSwitch from './AdviceSwitch'
 import HandicapHint from './HandicapHint'
+import TeamBetSwitch from './TeamBetSwitch'
 
 const todayLocal = () => {
   const d = new Date()
@@ -38,6 +40,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const [updatingIndexes, setUpdatingIndexes] = useState(false)
   const [message, setMessage] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [teamBet, setTeamBet] = useState(true) // only counts while the group is small enough to choose
   const [advice, setAdvice] = useState(null) // null until the database is known to have the switch
 
   useEffect(() => {
@@ -87,7 +90,9 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const teeOptions = teeOptionsForCourse(course)
   const lastSettings = lastRoundSettings(history, course)
   const playing = slots.filter((slot) => slot.playerId)
-  const ready = teamsReady(slots)
+  const canSkipTeams = teamBetOptional(playing.length)
+  const usesTeams = teamBet || !canSkipTeams
+  const ready = !usesTeams || teamsReady(slots)
   const takenIds = playing.map((slot) => slot.playerId)
   const nameOf = (slot) => players.find((player) => player.id === slot.playerId)?.display_name || slot.name
   const teamNames = (team) => playing.filter((slot) => slot.team === team).map((slot) => nameOf(slot).split(' ')[0]).join(' and ')
@@ -186,7 +191,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       playing.map((slot) => ({
         round_id: round.id,
         player_id: slot.playerId,
-        team: Number(slot.team),
+        team: usesTeams ? Number(slot.team) : null,
         tee_set: slot.tee,
         playing_handicap: slot.playingHandicap === '' ? null : Number(slot.playingHandicap),
         ghin_index: parseIndex(slot.ghinIndex),
@@ -194,11 +199,18 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       }))
     )
 
-    setSaving(false)
     if (playerError) {
+      setSaving(false)
       setMessage(playerError.message)
       return
     }
+
+    // The database adds the round's bets with its own defaults. If this doesn't get through the
+    // round still starts: with nobody on a team no winner is suggested, and Edit has the same bet.
+    if (canSkipTeams) {
+      await supabase.from('round_categories').update({ active: teamBet }).eq('round_id', round.id).eq('category', 'teams')
+    }
+    setSaving(false)
     onCreated(round)
   }
 
@@ -254,10 +266,14 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       )}
 
       <p className="text-sm text-gray-600">
-        {ready
+        {!usesTeams
+          ? 'No teams this round.'
+          : ready
           ? `Team 1: ${teamNames('1')} · Team 2: ${teamNames('2')}`
           : 'Tap a team for each player after the tee flip.'}
       </p>
+
+      {canSkipTeams && <TeamBetSwitch on={teamBet} onChange={(on) => { setMessage(null); setTeamBet(on) }} />}
 
       {playing.length > 0 && (
         <div className="rounded-lg bg-gray-50 px-3">
@@ -317,7 +333,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
                       : slot.missing ? 'No profile with this name' : 'Not playing'}
                   </p>
                 </div>
-                {isPlaying && (
+                {isPlaying && usesTeams && (
                   <div className="flex gap-1 shrink-0" role="group" aria-label={`${nameOf(slot)} team`}>
                     {teamButton(slot, '1')}
                     {teamButton(slot, '2')}
@@ -393,7 +409,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       )}
 
       {me && !playing.some((slot) => slot.playerId === me.id) && (
-        <p className="text-sm text-gray-600">You are not on a team for this round. You can still manage it.</p>
+        <p className="text-sm text-gray-600">You are not playing in this round. You can still manage it.</p>
       )}
 
       {advice !== null && isHeritageCourse(course) && <AdviceSwitch on={advice} onChange={setAdvice} />}

@@ -132,6 +132,11 @@ export function assignTeam(slots, key, team) {
   return next
 }
 
+// Two or three players can't make even teams, so the group may leave the team bet out
+export function teamBetOptional(playerCount) {
+  return playerCount < 4
+}
+
 export function teamsReady(slots) {
   const playing = slots.filter((slot) => slot.playerId)
   if (playing.length < 2) return false
