@@ -1,5 +1,6 @@
 import { listNames } from './payouts'
 import { greenieCategoryByHole, holeResult, strokesGiven } from './bets'
+import { quotaLeader } from './quota'
 
 export function playerInitials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
@@ -47,6 +48,17 @@ export function leaderText(board) {
   return {
     who: `${listNames(names)} ${names.length === 1 ? 'leads' : 'lead'}`,
     detail: `${board.holesWon} ${board.holesWon === 1 ? 'hole' : 'holes'} won`
+  }
+}
+
+// The same line for a round where Quota is the game
+export function quotaLeaderText(players, rows, holes) {
+  const { names, pace, finished } = quotaLeader(players, rows, holes)
+  if (!names.length) return { who: 'All square', detail: '' }
+  const target = finished ? 'quota' : 'quota pace'
+  return {
+    who: `${listNames(names)} ${names.length === 1 ? 'leads' : 'lead'}`,
+    detail: pace === 0 ? `right on ${target}` : `${Math.abs(pace)} ${pace > 0 ? 'over' : 'under'} ${target}`
   }
 }
 

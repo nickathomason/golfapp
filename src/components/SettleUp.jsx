@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
-import { BET_PAYMENT, greenieCategoryByHole, payoutPreview, proposeWinners } from '../bets'
+import { betAmountOf, greenieCategoryByHole, payoutPreview, proposeWinners } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
+import { courseCard } from '../courses'
 import { loadCourseHoles } from '../loadCourseHoles'
+import { formatBet, parseBetAmount } from '../money'
+import { formatMargin } from '../quota'
 import { scoreKey } from '../scoring'
+import BetAmount from './BetAmount'
 import Payout from './Payout'
 
 function sameMembers(a, b) {
@@ -21,16 +25,21 @@ function shortNames(players) {
 
 function proposalText(proposal) {
   if (!proposal) return null
+  if (proposal.noCard) return 'The app has no pars for this course, so there is no suggestion.'
   if (proposal.incomplete) return 'Not every hole is scored, so there is no suggestion.'
   if (proposal.unit === 'holes won') {
     if (proposal.winners.length === 0) return 'No hole was won outright.'
     return `Holes won: ${proposal.scores.map((score) => `${score.label} ${score.value}`).join(' · ')}`
   }
+  if (proposal.unit === 'quota') {
+    return `Against quota: ${proposal.scores.map((score) => `${score.label} ${formatMargin(score.value)}`).join(' · ')}`
+  }
   return `Net: ${proposal.scores.map((score) => `${score.label} ${score.value}`).join(' · ')}`
 }
 
-export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed, onReopened }) {
+export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed, onReopened, onRoundUpdated }) {
   const [data, setData] = useState(null)
+  const [betText, setBetText] = useState(null) // the amount being typed, or null to show the saved one
   const [overrides, setOverrides] = useState({})
   const [changing, setChanging] = useState([])
   const [message, setMessage] = useState(null)
@@ -42,7 +51,7 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const [players, scores, categories, results, holes] = await Promise.all([
+      const [players, scores, categories, results, holes, saved] = await Promise.all([
         supabase
           .from('round_players')
           .select('player_id, team, playing_handicap, profiles(display_name)')
@@ -50,10 +59,12 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
         supabase.from('scores').select('player_id, hole, strokes').eq('round_id', round.id),
         supabase.from('round_categories').select('category, active').eq('round_id', round.id),
         supabase.from('round_results').select('category, player_id').eq('round_id', round.id),
-        loadCourseHoles(round.course)
+        loadCourseHoles(round.course),
+        // Another phone may have changed the bet amount since this one loaded the round
+        supabase.from('rounds').select('*').eq('id', round.id).maybeSingle()
       ])
       if (cancelled) return
-      const error = players.error || scores.error || categories.error || results.error
+      const error = players.error || scores.error || categories.error || results.error || saved.error
       if (error) {
         setMessage(error.message)
         return
@@ -73,7 +84,9 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
         holes,
         active: CATEGORY_ORDER.filter((category) =>
           (categories.data || []).some((row) => row.category === category && row.active)),
-        results: results.data || []
+        results: results.data || [],
+        bet: betAmountOf(saved.data),
+        betEditable: saved.data?.bet_amount != null
       })
     }
     load()
@@ -82,10 +95,13 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
     }
   }, [round.id, round.course, round.phase, scoresVersion])
 
-  const proposals = useMemo(
-    () => (data ? proposeWinners(shortNames(data.players), data.rows, data.holes) : {}),
-    [data]
-  )
+  const proposals = useMemo(() => {
+    if (!data) return {}
+    const proposed = proposeWinners(shortNames(data.players), data.rows, data.holes)
+    // Quota points come from par, and a course with no card only has Heritage's pars to borrow
+    if (!courseCard(round.course)) proposed.quota = { noCard: true, scores: [], winners: [] }
+    return proposed
+  }, [data, round.course])
 
   // A bet keeps what is saved for it, then what the manager picked here, then the suggestion.
   const winners = useMemo(() => {
@@ -110,9 +126,11 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
   }
 
   const { players, active, holes } = data
+  const typedBet = betText === null ? data.bet : parseBetAmount(betText)
+  const bet = typedBet ?? data.bet
   const playerIds = players.map((player) => player.player_id)
   const nameOf = (playerId) => players.find((player) => player.player_id === playerId)?.name || 'Player'
-  const payouts = payoutPreview(playerIds, winners)
+  const payouts = payoutPreview(playerIds, winners, bet)
   const greenieHoles = Object.fromEntries(
     Object.entries(greenieCategoryByHole(holes)).map(([hole, category]) => [category, hole])
   )
@@ -130,13 +148,29 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
     setOverrides((current) => ({ ...current, [category]: proposals[category].winners }))
   }
 
+  const saveBet = async () => {
+    if (typedBet === null || typedBet === data.bet) return null
+    const { error } = await supabase.from('rounds').update({ bet_amount: typedBet }).eq('id', round.id)
+    if (error) return error
+    setData((current) => ({ ...current, bet: typedBet }))
+    onRoundUpdated?.({ bet_amount: typedBet })
+    return null
+  }
+
+  const leaveBet = async () => {
+    setMessage(null)
+    const error = await saveBet()
+    if (error) setMessage(`The bet amount was not saved: ${error.message}`)
+  }
+
   const closeRound = async () => {
     setBusy(true)
     setMessage(null)
     const rows = active.flatMap((category) =>
       (winners[category] || []).map((playerId) => ({ round_id: round.id, category, player_id: playerId })))
 
-    let { error } = await supabase.from('round_results').delete().eq('round_id', round.id)
+    let error = await saveBet()
+    if (!error) ({ error } = await supabase.from('round_results').delete().eq('round_id', round.id))
     if (!error && rows.length > 0) ({ error } = await supabase.from('round_results').insert(rows))
     if (!error) ({ error } = await supabase.rpc('close_round', { p_round: round.id }))
     if (!error) ({ error } = await supabase.from('rounds').update({ phase: 'closed' }).eq('id', round.id))
@@ -147,6 +181,7 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
     }
     setConfirming(false)
     setOverrides({})
+    setBetText(null)
     onClosed()
   }
 
@@ -236,8 +271,17 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
         })}
       </ul>
 
+      {canEdit && data.betEditable && (
+        <BetAmount
+          value={betText ?? String(data.bet)}
+          invalid={typedBet === null}
+          onChange={(text) => { setConfirming(false); setBetText(text) }}
+          onBlur={leaveBet}
+        />
+      )}
+
       {!closed && (
-        <Payout players={players} totals={payouts} note={`Each loser pays $${BET_PAYMENT} a bet and the winners split it.`} />
+        <Payout players={players} totals={payouts} note={`Each loser pays ${formatBet(bet)} a bet and the winners split it.`} />
       )}
 
       {canEdit && (confirming ? (
@@ -253,7 +297,7 @@ export default function SettleUp({ round, canManage, scoresVersion = 0, onClosed
           </div>
         </div>
       ) : (
-        <button type="button" className="w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold" onClick={() => setConfirming(true)}>
+        <button type="button" className="w-full min-h-[52px] bg-emerald-800 text-white rounded-xl px-3 py-3 text-lg font-semibold disabled:opacity-50" disabled={typedBet === null} onClick={() => setConfirming(true)}>
           Close round and pay out
         </button>
       ))}

@@ -1,14 +1,12 @@
 import { useState } from 'react'
-import { leaderText } from '../leaderboard'
 
 const PINS = [['front', 'Front'], ['middle', 'Middle'], ['back', 'Back']]
 
 // One row above the holes, so the score buttons stay close: who leads, the hole's note and today's pin
-export default function HoleInfo({ board, hole, note, pins, onPin, refused, tone = 'light' }) {
+export default function HoleInfo({ leader, hole, note, pins, onPin, refused, tone = 'light' }) {
   const [open, setOpen] = useState(null) // 'notes' or 'pin'
   const hud = tone === 'hud'
   const hasNotes = Boolean(note?.notes)
-  const leader = leaderText(board)
   const pin = pins?.[hole]
   const toggle = (panel) => setOpen((current) => (current === panel ? null : panel))
   const button = `min-h-[44px] shrink-0 text-base font-medium ${hud ? 'text-lime-200' : 'text-blue-700'}`

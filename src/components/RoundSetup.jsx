@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { DEFAULT_BET } from '../bets'
 import { courseCard, courseChoices, teeOptionsForCourse } from '../courses'
 import { HERITAGE_COURSE_NAME, isHeritageCourse } from '../heritage'
 import {
@@ -13,9 +14,12 @@ import {
   teamsReady
 } from '../roundDefaults'
 import { courseHandicap, parseIndex } from '../handicap'
+import { parseBetAmount } from '../money'
 import { formatRoundDate } from '../rounds'
 import { fetchAllRows } from '../seasonStats'
 import AdviceSwitch from './AdviceSwitch'
+import BetAmount from './BetAmount'
+import GamePicker from './GamePicker'
 import HandicapHint from './HandicapHint'
 import TeamBetSwitch from './TeamBetSwitch'
 
@@ -41,6 +45,8 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const [message, setMessage] = useState(null)
   const [saving, setSaving] = useState(false)
   const [teamBet, setTeamBet] = useState(false) // only counts while the group is small enough to choose
+  const [game, setGame] = useState(null) // null until the database is known to have Quota
+  const [betText, setBetText] = useState(null) // null until the database is known to store an amount
   const [advice, setAdvice] = useState(null) // null until the database is known to have the switch
 
   useEffect(() => {
@@ -76,6 +82,12 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     supabase.from('rounds').select('advice_allowed').limit(1).then(({ error }) => {
       if (!cancelled && !error) setAdvice(false)
     })
+    supabase.from('rounds').select('bet_amount').limit(1).then(({ error }) => {
+      if (!cancelled && !error) setBetText(String(DEFAULT_BET))
+    })
+    supabase.from('round_categories').select('category').eq('category', 'quota').limit(1).then(({ error }) => {
+      if (!cancelled && !error) setGame('bets')
+    })
     return () => {
       cancelled = true
     }
@@ -91,7 +103,10 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const lastSettings = lastRoundSettings(history, course)
   const playing = slots.filter((slot) => slot.playerId)
   const canSkipTeams = teamBetOptional(playing.length)
-  const usesTeams = teamBet || !canSkipTeams
+  const bet = betText === null ? null : parseBetAmount(betText)
+  const badBet = betText !== null && bet === null
+  const quotaOnly = game === 'quota'
+  const usesTeams = !quotaOnly && (teamBet || !canSkipTeams)
   const ready = !usesTeams || teamsReady(slots)
   const takenIds = playing.map((slot) => slot.playerId)
   const nameOf = (slot) => players.find((player) => player.id === slot.playerId)?.display_name || slot.name
@@ -156,6 +171,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const startRound = async () => {
     setMessage(null)
     if (!playedOn || !course) return setMessage('Choose a date and course.')
+    if (badBet) return setMessage('Check the bet amount.')
     if (playing.length < 2) return setMessage('Add at least two players.')
     if (!ready) return setMessage('Put every player on Team 1 or Team 2, with at least one player on each.')
     if (playing.some((slot) => !slot.tee)) return setMessage('Choose a tee for every player.')
@@ -176,6 +192,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
         tee_set: teeSet,
         created_by: me.id,
         phase: 'scoring',
+        ...(bet === null ? {} : { bet_amount: bet }),
         ...(advice ? { advice_allowed: true } : {})
       })
       .select('*')
@@ -205,9 +222,22 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
       return
     }
 
+    if (game === 'both' || quotaOnly) {
+      const bets = () => supabase.from('round_categories')
+      let { error: gameError } = await bets().update({ active: true }).eq('round_id', round.id).eq('category', 'quota')
+      if (!gameError && quotaOnly) ({ error: gameError } = await bets().update({ active: false }).eq('round_id', round.id).neq('category', 'quota'))
+      if (gameError) {
+        // Starting anyway would play for the wrong bets, so take the round back
+        await supabase.from('rounds').delete().eq('id', round.id)
+        setSaving(false)
+        setMessage(`The round was not started: ${gameError.message}`)
+        return
+      }
+    }
+
     // The database adds the round's bets with its own defaults. If this doesn't get through the
     // round still starts: with nobody on a team no winner is suggested, and Edit has the same bet.
-    if (canSkipTeams) {
+    if (canSkipTeams && !quotaOnly) {
       await supabase.from('round_categories').update({ active: teamBet }).eq('round_id', round.id).eq('category', 'teams')
     }
     setSaving(false)
@@ -273,7 +303,11 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
           : 'Tap a team for each player after the tee flip.'}
       </p>
 
-      {canSkipTeams && <TeamBetSwitch on={teamBet} onChange={(on) => { setMessage(null); setTeamBet(on) }} />}
+      {game && <GamePicker game={game} onChange={(next) => { setMessage(null); setGame(next) }} />}
+
+      {betText !== null && <BetAmount value={betText} invalid={badBet} onChange={(text) => { setMessage(null); setBetText(text) }} />}
+
+      {canSkipTeams && !quotaOnly && <TeamBetSwitch on={teamBet} onChange={(on) => { setMessage(null); setTeamBet(on) }} />}
 
       {playing.length > 0 && (
         <div className="rounded-lg bg-gray-50 px-3">

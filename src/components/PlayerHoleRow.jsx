@@ -26,7 +26,7 @@ function statsSummary(row) {
   return parts.join(' · ')
 }
 
-export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, clubs = null, greenie = null, tone = 'light' }) {
+export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, progress, holesWon = 0, quota = null, marks = [], canEdit, statsOpen, onToggleStats, onChange, onClear, clubs = null, greenie = null, tone = 'light' }) {
   const hud = tone === 'hud'
   const yards = yardsForTee(hole, player.tee)
   const summary = statsSummary(row)
@@ -36,6 +36,12 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
 
   const greenieCount = marks.filter((mark) => mark.startsWith('G')).length
   const played = progress.holes > 0 && `${progress.strokes} thru ${progress.holes} (${formatToPar(progress.toPar)})`
+
+  const standing = [
+    formatToPar(progress.toPar),
+    holesWon != null && `${holesWon} won`,
+    quota && `Quota ${quota.points}/${quota.quota}`
+  ].filter(Boolean).join(' · ')
 
   const cardClass = hud
     ? 'hole-hud-glass rounded-[20px] px-2.5 pt-2 text-white'
@@ -61,7 +67,7 @@ export default function PlayerHoleRow({ player, hole, strokesHere = 0, row, prog
               </span>
             )}
           </p>
-          <p className={mutedClass}>{played ? `${formatToPar(progress.toPar)} · ${holesWon} won` : details || 'No holes yet'}</p>
+          <p className={mutedClass}>{played ? standing : details || 'No holes yet'}</p>
           {!canEdit && played && details && <p className={mutedClass}>{details}</p>}
         </div>
         <div className="shrink-0">

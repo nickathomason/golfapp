@@ -9,6 +9,8 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
 - **Four built-in courses**: Heritage Golf Links, Bear's Best Atlanta, and the Chateau and Woodlands courses at Chateau Elan, each with its own tees, pars, stroke indexes and yardages. Changing the course in round setup changes everyone's tee and Round HCP to suit
 - **Optional team bet**: With two or three players, the team bet starts off and nobody picks a team. A switch in round setup, or the round's Edit screen, turns it on
+- **Quota**: Pick it in round setup, on top of the standard bets or on its own, or turn it on later from the round's Edit screen. Each player's quota is 36 minus Round HCP; bogey is 1 point, par 2, birdie 4 and eagle or better 8, on gross scores. The most points past their quota wins, and it pays like the other bets. Score cards show each player's points against their quota. At a course with no built-in scorecard the app can't count points, so the winner is picked by hand
+- **Bet amount**: Set what each loser pays per bet when starting a round ($5 unless changed). The round's creator can change it at settle-up, before closing
 - **Handicap calculator**: At a built-in course, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings; Red at Bear's Best, Black at Chateau and Burgundy at Woodlands have none, so Round HCP is typed there)
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap and the next hole button always in reach. A tee shot, putts or a note entered before the score stay on the phone until the score is in
 - **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the scoring controls on dark cards that stay readable in sunlight. Other courses keep the plain scoring layout
@@ -28,7 +30,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Confirming scores**: Every hole is listed for each player, with scores far from par shaded, and the manager can open any hole to fix it
 - **Who pays whom**: Settle-up turns the bets into a short list of payments, such as Bob pays Carl $20
 - **Past rounds**: Each round in the list shows your score, who won the most, and what you won or lost
-- **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
+- **Results Tracking**: Winners for each bet (front, back, overall, net, teams, quota, greenies) are proposed from the scorecard and confirmed by the round's creator
 - **Home screen**: Your last result, this calendar year's money, and one button to start or resume a round. Past rounds are one tap away
 - **Install help**: The Home screen's Install app link gives an Install button on Android and the Add to Home Screen steps on iPhone. Not now hides it for 30 days; the Install app link beside Sign out always brings it back
 - **Points & Payouts**: Automatic points calculation and payout distribution
@@ -43,9 +45,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `30_delete_round.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `31_quota_and_bet_amount.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, `sql/28_shot_tracking.sql`, `sql/29_club_logging.sql`, and `sql/30_delete_round.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 30 add course mapping, the plays-like switch, hole notes and pins, shot tracking, logging clubs without GPS, and deleting an unfinished round. Until each one is run, the app works as before and leaves that feature out.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, `sql/28_shot_tracking.sql`, `sql/29_club_logging.sql`, `sql/30_delete_round.sql`, and `sql/31_quota_and_bet_amount.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 31 add course mapping, the plays-like switch, hole notes and pins, shot tracking, logging clubs without GPS, deleting an unfinished round, Quota, and the bet amount. Until each one is run, the app works as before and leaves that feature out.
 
 **Course mappers:** only people you name can map the course and edit its notes. After running `25_course_mapping.sql`, add each one with their sign-in email:
 
@@ -190,6 +192,7 @@ golf-tracker/
 │   ├── 28_shot_tracking.sql              # Each player's own shots and clubs
 │   ├── 29_club_logging.sql               # Shots logged by club, with no position
 │   ├── 30_delete_round.sql               # Deleting a round that is not finished
+│   ├── 31_quota_and_bet_amount.sql       # Quota as a bet, and each round's bet amount
 │   └── archive/                   # Historical migration files (unused)
 ├── .github/workflows/ci.yml       # Tests and production build on each pull request
 ├── .env.example                   # Environment variables template

@@ -225,7 +225,7 @@ function ResultsEditor({ round, canManage, onRoundClosed }){
     <div className="space-y-2">
       {canManage && <div className="flex flex-wrap gap-2 items-center">
         <select className="border rounded-lg px-3 py-2 min-h-[44px] text-base flex-1 min-w-0" value={category} onChange={e=>setCategory(e.target.value)}>
-          {CATEGORY_ORDER.map(c=> (
+          {CATEGORY_ORDER.filter(c => c !== 'quota').map(c=> (
             <option key={c} value={c}>{getCategoryLabel(c)}</option>
           ))}
         </select>
@@ -377,10 +377,11 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
 
   const openMapAt = course.isMapper && heritageScoring ? (hole) => setMapping({ hole }) : null
 
-  const setPhase = (phase) => {
-    setSelected((prev) => ({ ...prev, phase }))
-    setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, phase } : round))
+  const updateSelected = (updates) => {
+    setSelected((prev) => ({ ...prev, ...updates }))
+    setRounds((prev) => prev.map((round) => round.id === selected.id ? { ...round, ...updates } : round))
   }
+  const setPhase = (phase) => updateSelected({ phase })
 
   return (
     <div className="space-y-4">
@@ -499,10 +500,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                 <RoundAdmin
                   key={selected.id}
                   round={selected}
-                  onRoundUpdated={(updates) => {
-                    setSelected(prev => ({ ...prev, ...updates }))
-                    setRounds(prev => prev.map(r => r.id === selected.id ? { ...r, ...updates } : r))
-                  }}
+                  onRoundUpdated={updateSelected}
                 />
                 <DeleteRound
                   key={`delete-${selected.id}`}
@@ -555,6 +553,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                       setLedgerRefresh(prev => prev + 1)
                       setPhase('closed')
                     }}
+                    onRoundUpdated={updateSelected}
                     onReopened={() => setPhase('settle')}
                   />
                   <RoundStats round={selected} scoresVersion={scoresVersion} me={me} shotQueue={shotQueue} />

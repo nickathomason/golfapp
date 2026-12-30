@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney } from './money'
+import { formatBet, formatMoney, parseBetAmount } from './money'
 
 describe('formatMoney', () => {
   it('puts the sign before the dollar sign', () => {
@@ -20,5 +20,21 @@ describe('formatMoney', () => {
   it('treats a missing amount as zero', () => {
     expect(formatMoney(null)).toBe('$0.00')
     expect(formatMoney(undefined)).toBe('$0.00')
+  })
+})
+
+describe('parseBetAmount', () => {
+  it('reads dollars and cents', () => {
+    expect(['5', '$10', '2.50', '.5', ' 20 ', '0'].map(parseBetAmount)).toEqual([5, 10, 2.5, 0.5, 20, 0])
+  })
+
+  it('refuses anything else, including a blank', () => {
+    expect(['', 'five', '-5', '2.555', '1001', '1e3', null].map(parseBetAmount)).toEqual(Array(7).fill(null))
+  })
+})
+
+describe('formatBet', () => {
+  it('drops the cents from whole dollars', () => {
+    expect([5, 2.5, '10.00'].map(formatBet)).toEqual(['$5', '$2.50', '$10'])
   })
 })
