@@ -7,8 +7,8 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Authentication**: Email and password login, with password reset. The sign-in screen does not offer new accounts.
 - **Round Management**: Set up a round, score it hole by hole, confirm scores, and settle up
 - **One-screen setup**: Tap each player onto a team; tees and handicaps carry over from each player's last round
-- **Two built-in courses**: Heritage Golf Links and Bear's Best Atlanta, each with its own tees, pars, stroke indexes and yardages. Changing the course in round setup changes everyone's tee and Round HCP to suit
-- **Handicap calculator**: At a built-in course, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings; the Red tees at Bear's Best have none, so Round HCP is typed there)
+- **Four built-in courses**: Heritage Golf Links, Bear's Best Atlanta, and the Chateau and Woodlands courses at Chateau Elan, each with its own tees, pars, stroke indexes and yardages. Changing the course in round setup changes everyone's tee and Round HCP to suit
+- **Handicap calculator**: At a built-in course, type a new GHIN index and Round HCP is worked out from the player's tee (men's ratings; Red at Bear's Best, Black at Chateau and Burgundy at Woodlands have none, so Round HCP is typed there)
 - **Group scoring**: One screen per hole for the whole group, with plus and minus buttons that save as you tap and the next hole button always in reach. A tee shot, putts or a note entered before the score stay on the phone until the score is in
 - **Heritage hole photos**: Heritage Golf Links scoring uses a full-screen aerial photo of the hole, with the scoring controls on dark cards that stay readable in sunlight. Other courses keep the plain scoring layout
 - **Live scores**: Scores entered on one phone show on the others, and scores entered with no signal are sent when it returns
