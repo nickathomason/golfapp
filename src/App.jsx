@@ -409,7 +409,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
               </button>
             </div>
           ) : !me || !rounds ? (
-            <PhotoScreen><p className="home-greeting text-lg text-emerald-950" role="status">Loading…</p></PhotoScreen>
+            <PhotoScreen><p className="text-lg text-white" role="status">Loading…</p></PhotoScreen>
           ) : mapping ? (
             <MapCourse
               course={course}
@@ -669,7 +669,7 @@ export default function App(){
     </p>
   )
   if (session === undefined) {
-    return <div className="relative h-screen"><PhotoScreen><p className="home-greeting text-lg text-emerald-950" role="status">Loading…</p></PhotoScreen></div>
+    return <div className="relative h-screen"><PhotoScreen><p className="text-lg text-white" role="status">Loading…</p></PhotoScreen></div>
   }
   if (!session) return <>{offlineBanner}{updateBanner}<AuthView /></>
   if (resettingPassword) return <>{offlineBanner}{updateBanner}<SetPasswordView onDone={finishReset} /></>

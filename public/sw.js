@@ -4,7 +4,7 @@ const CACHE = 'golf-tracker'
 const PAGE = '/'
 const SLOW_NETWORK_MS = 4000
 const HOLE_CACHE_LIMIT = 4
-const KEEP_PHOTOS = ['/courses/heritage/hole-08.jpg', '/courses/heritage/hole-18.jpg'] // home and sign-in
+const KEEP_PHOTOS = ['/courses/heritage/hole-18.jpg'] // sign-in
 
 // Store the page plus the scripts and styles it uses, and drop those from older builds.
 async function savePage(response) {
@@ -60,10 +60,10 @@ self.addEventListener('fetch', event => {
         .catch(() => undefined)
         .then(async response => response || (await caches.match(PAGE)) || fromNetwork)
     )
-  } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/courses/heritage/') || url.pathname.startsWith('/players/')) {
+  } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/courses/heritage/') || url.pathname.startsWith('/players/') || url.pathname.startsWith('/home/')) {
     // File names change with their content, so a saved copy is always right
     event.respondWith(caches.match(request).then(saved => saved || fetch(request).then(response => {
-      if (response.ok && url.pathname.startsWith('/players/')) {
+      if (response.ok && (url.pathname.startsWith('/players/') || url.pathname.startsWith('/home/'))) {
         const copy = response.clone()
         caches.open(CACHE).then(cache => cache.put(request, copy))
       } else if (response.ok && url.pathname.startsWith('/courses/heritage/')) {
