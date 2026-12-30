@@ -10,7 +10,7 @@ export default function TeamBetSwitch({ on, onChange }) {
       />
       <span>
         <span className="block text-base font-medium">Team bet</span>
-        <span className="block text-sm text-gray-600">Turn it off to play without teams.</span>
+        <span className="block text-sm text-gray-600">Turn it on to pick teams for this round.</span>
       </span>
     </label>
   )

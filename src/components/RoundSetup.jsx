@@ -40,7 +40,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
   const [updatingIndexes, setUpdatingIndexes] = useState(false)
   const [message, setMessage] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [teamBet, setTeamBet] = useState(true) // only counts while the group is small enough to choose
+  const [teamBet, setTeamBet] = useState(false) // only counts while the group is small enough to choose
   const [advice, setAdvice] = useState(null) // null until the database is known to have the switch
 
   useEffect(() => {
