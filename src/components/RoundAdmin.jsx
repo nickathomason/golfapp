@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient'
 import { BET_PAYMENT } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
 import { courseHandicap } from '../handicap'
-import { COURSE_NAMES, courseCard, teeOptionsForCourse } from '../courses'
+import { COURSE_NAMES, courseCard, guestTee, teeOptionsForCourse } from '../courses'
 import AdviceSwitch from './AdviceSwitch'
 import HandicapHint from './HandicapHint'
 
@@ -86,9 +86,9 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
     const { error } = await supabase.from('round_players').insert({
       round_id: round.id,
       player_id: golferId,
-      tee_set: 'White',
+      tee_set: guestTee(round.course),
       ghin_index: golfer.handicap_index ?? null,
-      playing_handicap: courseHandicap(golfer.handicap_index, 'White', round.course),
+      playing_handicap: courseHandicap(golfer.handicap_index, guestTee(round.course), round.course),
       score_confirmed: false
     })
     if (error) return fail(`${golfer.display_name} was not added`, error)

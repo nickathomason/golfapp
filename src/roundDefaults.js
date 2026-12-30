@@ -1,4 +1,4 @@
-import { courseCard, matchingTee, sameCourse } from './courses'
+import { courseCard, guestTee, matchingTee, sameCourse } from './courses'
 import { courseHandicap } from './handicap'
 import { HERITAGE_COURSE_NAME } from './heritage'
 
@@ -19,8 +19,6 @@ export const DEFAULT_FOURSOME = [
   { name: 'Bob Gansel', tee: 'Red', playingHandicap: 12, ghinIndex: 20.9 },
   { name: 'Carl Valentino', tee: 'Red', playingHandicap: 15, ghinIndex: 23.7 }
 ]
-
-const GUEST_TEE = 'White'
 
 export function normalizeName(name) {
   return String(name || '').trim().toLowerCase()
@@ -67,13 +65,13 @@ export function lastRoundSettings(history, course = HERITAGE_COURSE_NAME) {
   }))
 }
 
-export function slotForPlayer(player, lastSettings = {}) {
+export function slotForPlayer(player, lastSettings = {}, course = HERITAGE_COURSE_NAME) {
   const last = lastSettings[player.id]
   return {
     key: player.id,
     playerId: player.id,
     name: player.display_name,
-    tee: last?.tee || GUEST_TEE,
+    tee: last?.tee || guestTee(course),
     playingHandicap: asText(last?.playingHandicap),
     ghinIndex: asText(last?.ghinIndex ?? player.handicap_index),
     team: '',
@@ -108,7 +106,7 @@ export function slotsForCourse(slots, players, history, course) {
   return slots.map((slot) => {
     const player = (players || []).find((row) => row.id === slot.playerId)
     if (!player) return slot
-    const start = regulars.find((row) => row.playerId === player.id) || slotForPlayer(player, lastSettings)
+    const start = regulars.find((row) => row.playerId === player.id) || slotForPlayer(player, lastSettings, course)
     const strokes = start.ghinIndex === slot.ghinIndex && start.playingHandicap !== ''
       ? start.playingHandicap
       : courseHandicap(slot.ghinIndex, start.tee, course)

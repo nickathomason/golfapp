@@ -130,7 +130,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     }
     const player = players.find((row) => row.id === playerId)
     if (!player) return
-    const { tee, playingHandicap, ghinIndex } = withHandicap(slotForPlayer(player, lastSettings))
+    const { tee, playingHandicap, ghinIndex } = withHandicap(slotForPlayer(player, lastSettings, course))
     updateSlot(slot.key, { playerId, missing: false, tee, playingHandicap, ghinIndex })
   }
 
@@ -138,7 +138,7 @@ export default function RoundSetup({ me, onCreated, onCancel }) {
     const player = players.find((row) => row.id === playerId)
     if (!player) return
     setSlots((current) => {
-      const slot = withHandicap(slotForPlayer(player, lastSettings))
+      const slot = withHandicap(slotForPlayer(player, lastSettings, course))
       const key = current.some((row) => row.key === slot.key) ? `${slot.key}-${current.length}` : slot.key
       return [...current, { ...slot, key }]
     })

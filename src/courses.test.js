@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BEARS_BEST_COURSE_NAME, BEARS_BEST_HOLES, BEARS_BEST_TEE_OPTIONS } from './bearsBest'
 import { greenieCategoryByHole } from './bets'
+import { CHATEAU_COURSE_NAME, WOODLANDS_COURSE_NAME } from './chateauElan'
 import { COURSE_NAMES, courseCard, courseChoices, matchingTee, teeOptionsForCourse } from './courses'
 import { courseHandicap } from './handicap'
 import { HERITAGE_COURSE_NAME } from './heritage'
@@ -45,7 +46,7 @@ describe('courses', () => {
 
   it('offers the built-in courses once each', () => {
     expect(courseChoices([])).toEqual([...COURSE_NAMES].sort())
-    expect(courseChoices(['Bears Best', 'Pine Hills', HERITAGE_COURSE_NAME])).toEqual(['Bears Best', HERITAGE_COURSE_NAME, 'Pine Hills'])
+    expect(courseChoices(['Bears Best', 'Pine Hills', HERITAGE_COURSE_NAME])).toEqual(['Bears Best', CHATEAU_COURSE_NAME, WOODLANDS_COURSE_NAME, HERITAGE_COURSE_NAME, 'Pine Hills'])
   })
 
   it('matches a tee by name, then by length', () => {
