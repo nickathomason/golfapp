@@ -42,7 +42,7 @@ export default function Home({ rounds, me, install, suggestInstall, onOpen, onSt
 
   return (
     <PhotoScreen>
-      <div className="home-greeting text-emerald-950">
+      <div className="text-white">
         <h1 className="text-[2.5rem] font-bold leading-[1.04] tracking-tight">
           {active ? 'Your round is still open' : greeting(me.display_name)}
         </h1>
