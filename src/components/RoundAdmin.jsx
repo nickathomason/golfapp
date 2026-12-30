@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabaseClient'
-import { BET_PAYMENT } from '../bets'
+import { betAmountOf } from '../bets'
 import { CATEGORY_ORDER, getCategoryLabel } from '../categories'
 import { courseHandicap } from '../handicap'
+import { formatBet } from '../money'
 import { COURSE_NAMES, courseCard, guestTee, teeOptionsForCourse } from '../courses'
 import AdviceSwitch from './AdviceSwitch'
 import HandicapHint from './HandicapHint'
@@ -266,7 +267,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
         <div>
           <h3 className="font-bold">Bets</h3>
           <p className="text-sm text-gray-600">
-            {activeBets} on. Each loser pays ${BET_PAYMENT} a bet. Tap a bet to turn it off or on.
+            {activeBets} on. Each loser pays {formatBet(betAmountOf(round))} a bet. Tap a bet to turn it off or on.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2">

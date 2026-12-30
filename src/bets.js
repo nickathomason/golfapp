@@ -1,3 +1,4 @@
+import { quotaStanding } from './quota'
 import { scoreKey } from './scoring'
 
 // How this group settles its bets. The app only proposes winners from these
@@ -6,10 +7,16 @@ import { scoreKey } from './scoring'
 // Strokes: the lowest Round HCP plays off scratch and everyone else gets the
 // difference, one stroke on each hole whose handicap number is at or below it.
 // Front, Back, Overall: holes won on net. Net Score: 18-hole gross minus Round
-// HCP. Teams: both partners' net totals added together. Ties share the bet.
+// HCP. Teams: both partners' net totals added together. Quota: see quota.js. Ties
+// share the bet.
 
-export const BET_PAYMENT = 5
+export const DEFAULT_BET = 5
 const FRONT_LAST_HOLE = 9
+
+// Dollars each loser pays per bet. A round from before the amount could be set has the old $5.
+export function betAmountOf(round) {
+  return round?.bet_amount == null ? DEFAULT_BET : Number(round.bet_amount)
+}
 
 function handicapOf(player) {
   return Math.round(Number(player.playingHandicap) || 0)
@@ -95,6 +102,8 @@ export function proposeWinners(players, rows, holes) {
       value: members.reduce((sum, player) => sum + net(player), 0)
     }
   })
+  const quotaMargin = (player) => quotaStanding(player, rows, holes).pace
+
   const bestTeam = Math.min(...teams.map((team) => team.value))
   const winningTeams = teams.filter((team) => team.value === bestTeam).map((team) => team.team)
 
@@ -117,6 +126,14 @@ export function proposeWinners(players, rows, holes) {
       winners: incomplete || teams.length < 2
         ? []
         : players.filter((player) => winningTeams.includes(player.team)).map((player) => player.player_id)
+    },
+    quota: {
+      unit: 'quota',
+      incomplete,
+      scores: incomplete ? [] : players
+        .map((player) => ({ label: playerName(player), value: quotaMargin(player) }))
+        .sort((a, b) => b.value - a.value),
+      winners: incomplete ? [] : leaders(players, quotaMargin, false)
     }
   }
 }
@@ -133,15 +150,15 @@ export function greenieCategoryByHole(holes) {
 }
 
 // What each player wins or owes, in dollars: the same sums close_round() does.
-export function payoutPreview(playerIds, winnersByCategory) {
+export function payoutPreview(playerIds, winnersByCategory, bet = DEFAULT_BET) {
   const totals = {}
   for (const playerId of playerIds) totals[playerId] = 0
   for (const chosen of Object.values(winnersByCategory)) {
     const winners = playerIds.filter((playerId) => chosen.includes(playerId))
     if (winners.length === 0) continue
     const losers = playerIds.filter((playerId) => !winners.includes(playerId))
-    const pot = BET_PAYMENT * losers.length
-    for (const playerId of losers) totals[playerId] -= BET_PAYMENT
+    const pot = bet * losers.length
+    for (const playerId of losers) totals[playerId] -= bet
     for (const playerId of winners) totals[playerId] += pot / winners.length
   }
   return totals

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { greenieCategoryByHole, holeResult, strokesGiven, strokesOnHole } from '../bets'
 import { HERITAGE_HOLES, isHeritageCourse, yardsForTee } from '../heritage'
-import { holesWonLeaderboard } from '../leaderboard'
+import { courseCard } from '../courses'
+import { holesWonLeaderboard, leaderText, quotaLeaderText } from '../leaderboard'
 import { holeImageUrl, nearbyHoleNumbers, preloadHoleImages } from '../holeImages'
 import { loadCourseHoles } from '../loadCourseHoles'
 import { firstOpenHole } from '../rounds'
 import { profilePhotoUrl } from '../profilePhotos'
+import { isQuotaOnly, quotaStanding } from '../quota'
 import { playerProgress, scoreKey } from '../scoring'
 import { isNetworkError } from '../scoreSync'
 import { useAdvice } from '../useAdvice'
@@ -123,7 +125,11 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
   const imageFailed = Boolean(imageSrc) && failedSrc === imageSrc
   const hud = allowHud && Boolean(imageSrc) && !imageFailed
   const strokes = useMemo(() => strokesGiven(players), [players])
-  const strokesHere = (player) => strokesOnHole(strokes[player.player_id], hole.strokeIndex)
+  // Quota points come from par, so there is nothing to show at a course the app has no card for
+  const showQuota = greenies.active.includes('quota') && Boolean(courseCard(round.course))
+  // Quota goes by gross scores, so with no bet on holes won the strokes would only mislead
+  const quotaOnly = isQuotaOnly(greenies.active)
+  const strokesHere = (player) => (quotaOnly ? 0 : strokesOnHole(strokes[player.player_id], hole.strokeIndex))
   const result = holeResult(players, scores.rows, hole, strokes)
   const greenieCategory = greenieCategoryByHole(holes)[hole.hole]
   const greenieWinner = greenieCategory ? greenies.winners[greenieCategory] : null
@@ -133,6 +139,10 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
     () => holesWonLeaderboard(players, scores.rows, holes, greenies.winners),
     [players, scores.rows, holes, greenies.winners]
   )
+
+  const leader = quotaOnly
+    ? showQuota ? quotaLeaderText(players, scores.rows, holes) : { who: 'Quota', detail: '' }
+    : leaderText(leaderboard)
 
   const holesDone = useMemo(() => {
     const done = new Set()
@@ -278,7 +288,8 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
               strokesHere={strokesHere(player)}
               row={scores.rows[scoreKey(player.player_id, holeNumber)] || NO_SCORE}
               progress={playerProgress(scores.rows, player.player_id, holes)}
-              holesWon={standing?.holesWon || 0}
+              holesWon={quotaOnly ? null : standing?.holesWon || 0}
+              quota={showQuota ? quotaStanding(player, scores.rows, holes) : null}
               marks={standing?.marks || []}
               canEdit={Boolean(me && (canManage || player.player_id === me.id))}
               statsOpen={statsOpen.includes(player.player_id)}
@@ -307,7 +318,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         })}
       </ul>
 
-      {(players.some((player) => strokesHere(player) > 0) || result.decided) && (
+      {!quotaOnly && (players.some((player) => strokesHere(player) > 0) || result.decided) && (
         <p className={`text-sm ${hud ? 'hole-hud-glass rounded-2xl px-3 py-2 text-white' : 'text-gray-700'}`}>
           {players.some((player) => strokesHere(player) > 0) && (
             <><span className={hud ? 'text-lime-300' : 'text-emerald-700'} aria-hidden="true">●</span> gets a stroke on this hole. </>
@@ -405,7 +416,7 @@ export default function HoleScoring({ round, me, canManage, onPhaseChange, onBac
         tone={tone}
         adviceAllowed={adviceAllowed === true}
       />}
-      <HoleInfo key={holeNumber} board={leaderboard} hole={holeNumber} note={heritage ? holeNotes[holeNumber] : null} pins={heritage ? pins : null} onPin={setPin} refused={pinRefused} tone={tone} />
+      <HoleInfo key={holeNumber} leader={leader} hole={holeNumber} note={heritage ? holeNotes[holeNumber] : null} pins={heritage ? pins : null} onPin={setPin} refused={pinRefused} tone={tone} />
     </>
   )
 

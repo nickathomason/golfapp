@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 import { GREENIE_CATEGORIES } from './categories'
 
 // Greenies are picked on the par 3 as it is played and stored as that bet's winner,
-// so settle-up already has them.
+// so settle-up already has them. active lists every bet that is on, not only the greenies.
 export function useGreenies(roundId) {
   const [winners, setWinners] = useState({})
   const [active, setActive] = useState([])
@@ -15,7 +15,7 @@ export function useGreenies(roundId) {
     const load = async () => {
       const [results, categories] = await Promise.all([
         supabase.from('round_results').select('category, player_id').eq('round_id', roundId).in('category', GREENIE_CATEGORIES),
-        supabase.from('round_categories').select('category, active').eq('round_id', roundId).in('category', GREENIE_CATEGORIES)
+        supabase.from('round_categories').select('category, active').eq('round_id', roundId)
       ])
       if (cancelled || choosingRef.current || results.error || categories.error) return
       const next = {}

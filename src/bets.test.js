@@ -164,6 +164,10 @@ describe('payoutPreview', () => {
     expect(payoutPreview(ids, { front: ['ron'] })).toEqual({ ron: 15, nick: -5, bob: -5, carl: -5 })
   })
 
+  it('uses the amount set for the round', () => {
+    expect(payoutPreview(ids, { front: ['ron'] }, 2.5)).toEqual({ ron: 7.5, nick: -2.5, bob: -2.5, carl: -2.5 })
+  })
+
   it('splits a pot between several winners', () => {
     expect(payoutPreview(ids, { teams: ['ron', 'nick'] })).toEqual({ ron: 5, nick: 5, bob: -5, carl: -5 })
   })
