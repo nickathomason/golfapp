@@ -158,6 +158,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
   const teeOptions = teeOptionsForCourse(details.course)
   const playerIds = players.map((player) => player.player_id)
   const available = allGolfers.filter((golfer) => !playerIds.includes(golfer.id))
+  const usesTeams = categories.find((cat) => cat.category === 'teams')?.active !== false
   const activeBets = categories.filter((cat) => cat.active).length
 
   return (
@@ -177,7 +178,7 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
               <li key={player.player_id} className="space-y-2 border-b pb-3 last:border-b-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold min-w-0 truncate">{name}</p>
-                  <div className="flex gap-1 shrink-0" role="group" aria-label={`${name} team`}>
+                  {usesTeams && <div className="flex gap-1 shrink-0" role="group" aria-label={`${name} team`}>
                     {[1, 2].map((team) => (
                       <button
                         key={team}
@@ -190,9 +191,9 @@ export default function RoundAdmin({ round, onRoundUpdated }) {
                         Team {team}
                       </button>
                     ))}
-                  </div>
+                  </div>}
                 </div>
-                {player.team == null && <p className="text-sm text-amber-800">Pick a team for {name}.</p>}
+                {usesTeams && player.team == null && <p className="text-sm text-amber-800">Pick a team for {name}.</p>}
                 {removing === player.player_id && (
                   <p className="text-sm text-red-700" role="alert">Removing {name} also deletes any shots they tracked in this round.</p>
                 )}
