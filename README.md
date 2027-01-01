@@ -27,6 +27,7 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 - **Profile photos**: Players can add a photo from their phone. Carl Valentino’s, Bob Gansel’s, Ron Ferriero’s, Nick Thomason’s, and Jeff Peterson’s photos are included, including when a profile uses just a first name, and photos show on the player list, season totals, and score cards. A photo chosen on the phone replaces the included picture. An old web photo address can be cleared from the player screen.
 - **Confirming scores**: Every hole is listed for each player, with scores far from par shaded, and the manager can open any hole to fix it
 - **Who pays whom**: Settle-up turns the bets into a short list of payments, such as Bob pays Carl $20
+- **Settle up without scores**: Enter a settle up on the Home screen records what each player won or lost, with no hole scores. The winnings have to match the losses, and the last player's amount can be filled in for you. It shows who pays whom and counts in the year's money and season totals. Whoever entered it can change it later with Edit
 - **Past rounds**: Each round in the list shows your score, who won the most, and what you won or lost
 - **Results Tracking**: Winners for each bet (front, back, overall, net, teams, greenies) are proposed from the scorecard and confirmed by the round's creator
 - **Home screen**: Your last result, this calendar year's money, and one button to start or resume a round. Past rounds are one tap away
@@ -43,9 +44,9 @@ A golf group management system built with Vite, React, Tailwind CSS, and Supabas
 
 ### 1. Database Setup
 
-**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `30_delete_round.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
+**New project:** in your Supabase SQL editor, run the files in `sql/` in number order, from `01_schema.sql` to `32_settle_up_only.sql`. Skip `06_add_test_golfers.sql` unless you want sample golfers.
 
-**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, `sql/28_shot_tracking.sql`, `sql/29_club_logging.sql`, and `sql/30_delete_round.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 30 add course mapping, the plays-like switch, hole notes and pins, shot tracking, logging clubs without GPS, and deleting an unfinished round. Until each one is run, the app works as before and leaves that feature out.
+**Existing project:** run `sql/19_security_and_payout_fixes.sql` if you have not already, then run the current `sql/20_heritage_course_holes.sql`, `sql/21_round_flow.sql`, `sql/22_live_scores.sql`, `sql/23_app_improvements.sql`, `sql/24_shot_logging.sql`, `sql/25_course_mapping.sql`, `sql/26_round_advice.sql`, `sql/27_hole_knowledge.sql`, `sql/28_shot_tracking.sql`, `sql/29_club_logging.sql`, `sql/30_delete_round.sql`, and `sql/32_settle_up_only.sql`. The security file replaces all access policies on the app's tables with a known set, and is safe to run again. The Heritage file adds the home-course hole details. The round-flow file adds per-player tees, handicaps, hole stats, and score confirmation. The live-scores file lets phones see each other's scores as they are entered; without it they catch up about every 15 seconds. The improvements file records which SQL files have been applied, stores profile photos as files, and lets closing a round mark it closed. The shot-logging file adds bunker and penalty counts, plus the wider tee-shot misses. Files 25 to 32 add course mapping, the plays-like switch, hole notes and pins, shot tracking, logging clubs without GPS, deleting an unfinished round, and entering a settle up with no scores. Until each one is run, the app works as before and leaves that feature out.
 
 **Course mappers:** only people you name can map the course and edit its notes. After running `25_course_mapping.sql`, add each one with their sign-in email:
 
@@ -190,6 +191,7 @@ golf-tracker/
 │   ├── 28_shot_tracking.sql              # Each player's own shots and clubs
 │   ├── 29_club_logging.sql               # Shots logged by club, with no position
 │   ├── 30_delete_round.sql               # Deleting a round that is not finished
+│   ├── 32_settle_up_only.sql             # A round entered as just what each player won or lost
 │   └── archive/                   # Historical migration files (unused)
 ├── .github/workflows/ci.yml       # Tests and production build on each pull request
 ├── .env.example                   # Environment variables template

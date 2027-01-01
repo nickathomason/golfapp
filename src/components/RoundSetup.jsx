@@ -13,17 +13,11 @@ import {
   teamsReady
 } from '../roundDefaults'
 import { courseHandicap, parseIndex } from '../handicap'
-import { formatRoundDate } from '../rounds'
+import { formatRoundDate, todayLocal } from '../rounds'
 import { fetchAllRows } from '../seasonStats'
 import AdviceSwitch from './AdviceSwitch'
 import HandicapHint from './HandicapHint'
 import TeamBetSwitch from './TeamBetSwitch'
-
-const todayLocal = () => {
-  const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 const REGULAR_KEYS = DEFAULT_FOURSOME.map((slot) => slot.name)
 const inputClass = 'mt-1 w-full border rounded-lg px-3 py-2 min-h-[44px] text-base'

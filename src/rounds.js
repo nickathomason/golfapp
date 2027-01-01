@@ -41,6 +41,18 @@ export function firstOpenHole(rows, playerIds, holeCount) {
   return holeCount
 }
 
+export function todayLocal() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// Latest first, the order the rounds are loaded in
+export function withRound(rounds, saved) {
+  return [saved, ...rounds.filter((round) => round.id !== saved.id)]
+    .sort((a, b) => b.played_on.localeCompare(a.played_on))
+}
+
 function localDate(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(year, month - 1, day)
