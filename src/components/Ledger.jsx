@@ -37,7 +37,7 @@ export default function Ledger({ round, refreshKey }) {
 
   return (
     <Payout players={players} totals={ledgerTotals(rows)}>
-      <details className="mt-1">
+      {!round.settle_only && <details className="mt-1">
         <summary className="flex min-h-[44px] cursor-pointer items-center text-sm text-blue-700">Show each bet</summary>
         <ul className="space-y-2 pb-1">
           {bets.map((bet) => (
@@ -51,7 +51,7 @@ export default function Ledger({ round, refreshKey }) {
             </li>
           ))}
         </ul>
-      </details>
+      </details>}
     </Payout>
   )
 }

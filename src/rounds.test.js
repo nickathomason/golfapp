@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canDeleteRound, findActiveRound, firstOpenHole, formatRoundDate, phaseLabel } from './rounds'
+import { canDeleteRound, findActiveRound, firstOpenHole, formatRoundDate, phaseLabel, withRound } from './rounds'
 import { scoreKey } from './scoring'
 
 describe('findActiveRound', () => {
@@ -87,5 +87,14 @@ describe('formatRoundDate', () => {
   it('shows the weekday and date otherwise, with the year when it differs', () => {
     expect(formatRoundDate('2026-12-12', christmas, 'en-US')).toBe('Sat, Dec 12')
     expect(formatRoundDate('2025-07-04', christmas, 'en-US')).toBe('Fri, Jul 4, 2025')
+  })
+})
+
+describe('withRound', () => {
+  it('puts a round typed in late where its date belongs, and replaces one already there', () => {
+    const rounds = [{ id: 'c', played_on: '2026-12-26' }, { id: 'a', played_on: '2026-12-12' }]
+    const added = withRound(rounds, { id: 'b', played_on: '2026-12-19' })
+    expect(added.map((round) => round.id)).toEqual(['c', 'b', 'a'])
+    expect(withRound(added, { id: 'a', played_on: '2026-12-31' }).map((round) => round.id)).toEqual(['a', 'c', 'b'])
   })
 })

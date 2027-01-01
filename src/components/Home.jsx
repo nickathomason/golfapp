@@ -28,7 +28,7 @@ function YearMoney({ year, standings, onOpen }) {
   )
 }
 
-export default function Home({ rounds, me, install, suggestInstall, onOpen, onStart, onPastRounds, onSeason }) {
+export default function Home({ rounds, me, install, suggestInstall, onOpen, onStart, onSettleEntry, onPastRounds, onSeason }) {
   const [installing, setInstalling] = useState(false)
   const active = findActiveRound(rounds)
   const resumeHole = useResumeHole(active, me)
@@ -61,6 +61,7 @@ export default function Home({ rounds, me, install, suggestInstall, onOpen, onSt
           </button>
           <div className="mt-1 flex flex-wrap justify-center gap-x-4">
             {active && <button type="button" className={quiet} onClick={onStart}>Start another</button>}
+            {onSettleEntry && <button type="button" className={quiet} onClick={onSettleEntry}>Enter a settle up</button>}
             <button type="button" className={quiet} onClick={onPastRounds}>See past rounds</button>
             {suggestInstall && !installing && <button type="button" className={quiet} onClick={() => setInstalling(true)}>Install app</button>}
           </div>

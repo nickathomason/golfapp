@@ -16,14 +16,16 @@ import { AuthField, AuthScreen, authButton, authLink } from './components/AuthSc
 import RoundStats from './components/RoundStats'
 import Ledger from './components/Ledger'
 import SettleUp from './components/SettleUp'
+import SettleEntry from './components/SettleEntry'
 import TabBar from './components/TabBar'
 import InstallCard from './components/InstallCard'
 import { CATEGORY_ORDER, getCategoryLabel } from './categories'
 import { courseCard } from './courses'
 import { isHeritageCourse } from './heritage'
-import { findActiveRound, formatRoundDate } from './rounds'
+import { findActiveRound, formatRoundDate, withRound } from './rounds'
 import { useCourseMap } from './useCourseMap'
 import { useInstall } from './useInstall'
+import { useSettleEntry } from './useSettleEntry'
 import { useShotQueue } from './useShots'
 
 function useOnline() {
@@ -260,6 +262,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
   const [scoresVersion, setScoresVersion] = useState(0)
   const [currentView, setCurrentView] = useState('rounds') // 'rounds', 'summary', or 'players'
   const [settingUp, setSettingUp] = useState(false)
+  const [enteringSettle, setEnteringSettle] = useState(false) // just the money, for a round with no scores
   const [pastRounds, setPastRounds] = useState(false) // the list behind See past rounds
   const [seasonFilter, setSeasonFilter] = useState('all')
   const [hudFailed, setHudFailed] = useState(false)
@@ -271,6 +274,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
   const [fixing, setFixing] = useState(false) // back in scoring from the confirm screen
   const course = useCourseMap(me, online)
   const shotQueue = useShotQueue(me?.id)
+  const canEnterSettle = useSettleEntry(Boolean(me))
   const install = useInstall()
   const suggestInstall = !installOpen && !install.dismissed && !['installed', 'none'].includes(install.state)
 
@@ -350,7 +354,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
 
   useEffect(() => {
     setInstallOpen(false)
-  }, [selected?.id, settingUp, currentView])
+  }, [selected?.id, settingUp, enteringSettle, currentView])
 
   const heritageScoring = Boolean(
     selected && selected.phase === 'scoring' && !showAdmin && isHeritageCourse(selected.course)
@@ -358,7 +362,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
   const hudScoring = heritageScoring && !hudFailed && !mapping && currentView === 'rounds'
 
   // The photo fills the screen, so the page around it gives up its margins
-  const photoHome = currentView === 'rounds' && !loadError && !mapping && !settingUp && !selected && !pastRounds
+  const photoHome = currentView === 'rounds' && !loadError && !mapping && !settingUp && !enteringSettle && !selected && !pastRounds
   useLayoutEffect(() => {
     onPhotoHome(photoHome)
   }, [photoHome, onPhotoHome])
@@ -366,7 +370,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
   // From another tab, Home goes back to what was open. Tapped again, it goes all the way home.
   const changeTab = (view) => {
     if (view === 'rounds' && currentView === 'rounds') {
-      if (settingUp || showAdmin || mapping) return // a stray tap must not lose what is being filled in
+      if (settingUp || enteringSettle || showAdmin || mapping) return // a stray tap must not lose what is being filled in
       setSelected(null)
       setPastRounds(false)
     }
@@ -433,6 +437,18 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                 }}
               />
             </div>
+          ) : enteringSettle ? (
+            <div className="p-4 bg-white rounded-2xl shadow">
+              <SettleEntry
+                onCancel={() => setEnteringSettle(false)}
+                onSaved={(round) => {
+                  setRounds((prev) => withRound(prev, round))
+                  openRound(round)
+                  setEnteringSettle(false)
+                  window.scrollTo(0, 0)
+                }}
+              />
+            </div>
           ) : !selected && pastRounds ? (
             <PastRounds
               rounds={rounds}
@@ -449,6 +465,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
               suggestInstall={suggestInstall}
               onOpen={openRound}
               onStart={() => setSettingUp(true)}
+              onSettleEntry={canEnterSettle ? () => setEnteringSettle(true) : null}
               onPastRounds={() => setPastRounds(true)}
               onSeason={() => {
                 setSeasonFilter('ytd')
@@ -494,7 +511,20 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
                 </button>}
               </div>
 
-              {showAdmin && canManage ? (
+              {selected.settle_only ? (
+                showAdmin && canManage ? (
+                  <SettleEntry
+                    key={selected.id}
+                    round={selected}
+                    onCancel={() => setShowAdmin(false)}
+                    onSaved={(round) => {
+                      setRounds((prev) => withRound(prev, round))
+                      openRound(round)
+                      window.scrollTo(0, 0)
+                    }}
+                  />
+                ) : <Ledger round={selected} refreshKey={ledgerRefresh} />
+              ) : showAdmin && canManage ? (
                 <>
                 <RoundAdmin
                   key={selected.id}
@@ -599,7 +629,7 @@ function Rounds({ online, onSignOut, onPhotoHome }) {
       )}
 
       {/* Kept off the home, round and setup screens, where it is never what someone is looking for */}
-      {!photoHome && !(currentView === 'rounds' && (selected || settingUp || mapping)) && (
+      {!photoHome && !(currentView === 'rounds' && (selected || settingUp || enteringSettle || mapping)) && (
         <div className="max-w-2xl mx-auto space-y-4">
           <p className="text-sm text-gray-600 text-center">
             {me ? `Signed in as ${me.display_name}. ` : ''}
